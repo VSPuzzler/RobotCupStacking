@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- Simplified rigid "cup": a solid cylinder (r=0.04 m, h=0.09 m, 0.1 kg). -->
+<sdf version="1.7" xmlns:drake="http://drake.mit.edu">
+  <model name="cup">
+    <link name="cup">
+      <inertial>
+        <mass>0.1</mass>
+        <inertia>
+          <ixx>0.000088</ixx><iyy>0.000088</iyy><izz>0.00008</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="visual">
+        <geometry><cylinder><radius>0.04</radius><length>0.09</length></cylinder></geometry>
+        <material><diffuse>0.85 0.2 0.2 1.0</diffuse></material>
+      </visual>
+      <collision name="collision">
+        <geometry><cylinder><radius>0.04</radius><length>0.09</length></cylinder></geometry>
+        <drake:proximity_properties>
+          <drake:compliant_hydroelastic/>
+          <drake:hydroelastic_modulus>5e6</drake:hydroelastic_modulus>
+          <drake:mesh_resolution_hint>0.01</drake:mesh_resolution_hint>
+          <drake:mu_dynamic>1.0</drake:mu_dynamic>
+          <drake:mu_static>1.0</drake:mu_static>
+          <drake:hunt_crossley_dissipation>1.0</drake:hunt_crossley_dissipation>
+        </drake:proximity_properties>
+      </collision>
+    </link>
+  </model>
+</sdf>

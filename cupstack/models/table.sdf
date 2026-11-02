@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Table whose top surface is at z = 0 (world origin). Rigid hydroelastic. -->
+<sdf version="1.7" xmlns:drake="http://drake.mit.edu">
+  <model name="table">
+    <link name="table">
+      <visual name="visual">
+        <pose>0 0 -0.05 0 0 0</pose>
+        <geometry><box><size>1.6 1.6 0.1</size></box></geometry>
+        <material><diffuse>0.75 0.65 0.5 1.0</diffuse></material>
+      </visual>
+      <collision name="collision">
+        <pose>0 0 -0.05 0 0 0</pose>
+        <geometry><box><size>1.6 1.6 0.1</size></box></geometry>
+        <drake:proximity_properties>
+          <drake:rigid_hydroelastic/>
+          <drake:mu_dynamic>1.0</drake:mu_dynamic>
+          <drake:mu_static>1.0</drake:mu_static>
+        </drake:proximity_properties>
+      </collision>
+    </link>
+  </model>
+</sdf>
