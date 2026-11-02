@@ -24,14 +24,14 @@ class DualArmSim:
         for name, (x, y) in cup_xy.items():
             self.plant.SetFreeBodyPose(self.pctx, self.plant.GetBodyByName("cup", self.model(name)),
                                        RigidTransform([x, y, CUP_HEIGHT / 2 + 1e-3]))
-        self._fix_inputs(0.0)
+        self._fix_inputs()
         self.simulator.Initialize()
 
     def model(self, cup):
         return self.plant.GetModelInstanceByName(cup)
 
     # ---- low-level command plumbing -------------------------------------------------
-    def _fix_inputs(self, qd_scale, traj=None, t=0.0, arm=None):
+    def _fix_inputs(self, traj=None, t=0.0, arm=None):
         d = self.scene.diagram
         for a in ARM_NAMES:
             if traj is not None and a == arm:
@@ -49,7 +49,7 @@ class DualArmSim:
         t0 = self.context.get_time()
         n = max(1, int(round(duration / CMD_DT)))
         for i in range(1, n + 1):
-            self._fix_inputs(0.0, traj, i * CMD_DT, arm)
+            self._fix_inputs(traj, i * CMD_DT, arm)
             self.simulator.AdvanceTo(t0 + i * CMD_DT)
 
     # ---- public API -----------------------------------------------------------------
