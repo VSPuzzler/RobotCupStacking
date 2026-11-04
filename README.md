@@ -1,7 +1,52 @@
 # Confidence-Aware Decision-Making for Dual-Arm Robotic Cup Stacking
 6.4210 Robotic Manipulation final project — Vineet Saravanan, Akshar Cowlagi, Ishaan Vohra
 
-## Status: Progress Update 1 (Nov 2) — dual-arm Drake sim, basic primitives, scripted cup placement
+## Status: Progress Update 2 (Nov 13) — model-driven closed loop
+
+The pyramid is now built by a **decision loop**: per sub-task (arm, cup, slot, assigned
+deterministically) the loop observes the state, lists the *feasible* primitive options, asks a
+decision client to pick one, executes it in Drake, and repeats until the sub-task is done.
+
+```
+python -m cupstack.model_driven_stack --client heuristic --log results/decisions.jsonl
+DECISIONS_API_KEY=... python -m cupstack.model_driven_stack --client http --log results/decisions_http.jsonl
+```
+
+| file | role |
+|---|---|
+| `cupstack/decisions.py` | `DecisionClient` interface; `HttpDecisionClient` (POST /v1/decisions per the proposal); `HeuristicDecisionClient` (offline rule-based stand-in) |
+| `cupstack/actions.py` | `ActionSpace`: structured observation, option set + feasibility filter (preconditions + IK dry-run), option → primitive execution |
+| `cupstack/model_driven_stack.py` | the closed loop, JSONL decision log (chosen option, `p_choice`, API confidence, latency, outcome), summary |
+
+**Honest status of the API piece.** No Decisions API key or docs were available when this was
+built, so: (1) the request/response field names in `HttpDecisionClient` follow the proposal's
+prose and are **unverified** — `_build_request` / `_parse_response` are the only places to fix;
+(2) the HTTP client is tested only against a local mock of that assumed shape; (3) the run below
+used the **heuristic stand-in, not a language model**. It reads the same observation and emits
+softmax "probabilities", so the loop, logging and analysis are ready for the real model.
+
+Option set (≈12–16 offered per decision after filtering): `approach_pick, lower_to_grasp,
+close_gripper, lift_12cm, transport_to_place, lower_to_place, release, retreat_and_park,
+align_{x,y}_{plus,minus}_5mm, lower_10mm, lift_10mm, reobserve`. Invalid or failed decisions
+fall back to `reobserve`; each sub-task has a 30-decision budget.
+
+Observation is cup-relative: while a cup is held, the carry target is corrected by the measured
+in-hand offset and lowering is measured by cup height above the slot, so the loop corrects
+grasp slip. Fixed starts, exact simulator poses (no noise yet).
+
+### Result, heuristic client (`results/model_driven_heuristic.json`, log in `results/decisions_heuristic.jsonl`)
+| cup | placement error | scripted (Update 1) |
+|---|---|---|
+| base-left | 4.5 mm | 4.8 mm |
+| base-right | 5.7 mm | 5.5 mm |
+| top | 4.1 mm | 10.5 mm |
+
+22 decisions, 0 invalid, 0 primitive failures, ~30 s simulated; success criterion met (all cups
+within 2 cm, stable 3 s). The top-cup improvement comes from one closed-loop correction
+(`align_y_plus_5mm`) after the cup shifted in the grasp. Latency is ~0 for this client, so
+API latency is still unmeasured.
+
+## Earlier: Progress Update 1 (Nov 2) — dual-arm Drake sim, basic primitives, scripted cup placement
 
 A Drake simulation of two KUKA iiwa7 arms with Schunk WSG-50 grippers builds a three-cup
 pyramid (two base cups, one on top) with a scripted sequence of motion primitives.
@@ -40,5 +85,5 @@ stationary 3 s after the last release — is met. ~30 s simulated time, ~1 min w
 - Observations are exact simulator poses (noise injection comes in a later milestone).
 - The IK uses a retry ladder (looser tolerance, then re-seed from home) because SNOPT occasionally fails on a feasible waypoint.
 
-### Next (Progress Update 2, Nov 13)
-Wrap `Primitives` as the option set for the Decisions API (`next_action`), log `p_choice` and API confidence per decision, run closed-loop from fixed starts.
+### Next (Final Progress Update, Nov 30)
+Verify the Decisions API schema and run the real model; confidence-aware step scaling vs fixed-step control; randomized starts; calibration analysis.

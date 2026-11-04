@@ -1,0 +1,41 @@
+{
+  "client": "heuristic",
+  "sim_time_s": 29.66,
+  "wall_time_s": 43.1,
+  "cups": {
+    "cup_left": {
+      "pos": [
+        0.3503,
+        -0.0545,
+        0.045
+      ],
+      "error_m": 0.0045
+    },
+    "cup_right": {
+      "pos": [
+        0.3503,
+        0.0557,
+        0.045
+      ],
+      "error_m": 0.0057
+    },
+    "cup_top": {
+      "pos": [
+        0.35,
+        0.0041,
+        0.135
+      ],
+      "error_m": 0.0041
+    }
+  },
+  "n_decisions": 22,
+  "invalid_decisions": 0,
+  "failed_subtasks": [],
+  "success": true,
+  "latency_s": {
+    "median": 0.0,
+    "p95": 0.0,
+    "total": 0.0
+  },
+  "primitive_failures": 0
+}

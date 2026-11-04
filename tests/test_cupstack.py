@@ -33,3 +33,32 @@ def test_scripted_pyramid_succeeds():
     out = run(verbose=False)
     assert out["success"], out["cups"]
     assert all(c["error_m"] < 0.02 for c in out["cups"].values())
+
+
+def test_model_driven_pyramid_and_option_filtering(tmp_path):
+    """Closed loop with the heuristic client; every chosen option was offered and logged."""
+    import json
+    from cupstack.decisions import HeuristicDecisionClient
+    from cupstack.model_driven_stack import run
+    log = tmp_path / "d.jsonl"
+    out = run(HeuristicDecisionClient(), log_path=str(log), verbose=False)
+    assert out["success"], out
+    assert out["invalid_decisions"] == 0 and out["primitive_failures"] == 0
+    recs = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(recs) == out["n_decisions"] and all(0 < r["p_choice"] <= 1 for r in recs)
+    assert all(r["chosen"] in r["probs"] for r in recs)      # chosen option was in the offered set
+
+
+def test_invalid_choices_fall_back_to_reobserve_and_fail_subtask():
+    from cupstack.decisions import Decision, DecisionClient
+    from cupstack.model_driven_stack import MAX_DECISIONS_PER_SUBTASK, run
+
+    class Bad(DecisionClient):
+        name = "bad"
+
+        def decide(self, instructions, state, options, image_b64=None):
+            return Decision("release", {"release": 1.0}, None, 0.0)   # never offered at start
+
+    out = run(Bad(), verbose=False)
+    assert not out["success"] and out["failed_subtasks"] == ["left:cup_left"]
+    assert out["invalid_decisions"] == MAX_DECISIONS_PER_SUBTASK
