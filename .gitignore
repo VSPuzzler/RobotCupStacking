@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 results/*.html
 .pytest_cache/
+.venv/
+.env
