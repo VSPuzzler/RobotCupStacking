@@ -156,7 +156,7 @@ class HeuristicDecisionClient(DecisionClient):
             dx, dy = s["cup_to_target_dxdy_mm"]
             if max(abs(dx), abs(dy)) > 12:
                 return "transport_to_place"
-            if max(abs(dx), abs(dy)) > 3.0 and s["cup_height_above_slot_mm"] > 6:
+            if max(abs(dx), abs(dy)) > 4.0 and s["cup_height_above_slot_mm"] > 6:
                 ax, v = ("x", dx) if abs(dx) >= abs(dy) else ("y", dy)
                 return f"align_{ax}_{'plus' if v > 0 else 'minus'}_5mm"
             if s["cup_height_above_slot_mm"] > 6:

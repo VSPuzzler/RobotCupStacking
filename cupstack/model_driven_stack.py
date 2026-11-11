@@ -32,19 +32,19 @@ from .primitives import Primitives
 from .scenarios import sample_starts
 from .scripted_stack import PLAN, SETTLE, TARGETS, TOL
 
-MAX_DECISIONS_PER_SUBTASK = 24
+MAX_DECISIONS_PER_SUBTASK = 36
 MAX_CONSECUTIVE_FAILURES = 3      # abort a sub-task early instead of burning API calls
 CONDITIONS = ("coarse", "fixed", "matched", "conf", "conf_corr")
-S_FIXED, S_MATCHED = 0.08, 0.05   # m
+S_FIXED, S_MATCHED = 0.15, 0.10   # m
 CONF_HI, CONF_LO = 0.9, 0.6       # p_choice thresholds for `conf` policies
-CONF_STEPS = {"hi": None, "mid": 0.08, "lo": 0.03}
+CONF_STEPS = {"hi": None, "mid": 0.15, "lo": 0.05}
 N_AVG = 4
 
 INSTRUCTIONS = (
     "Robot arm cup-stacking. Place the cup in its target slot. Cup readings are noisy when the hand "
     "is far and accurate when close, so approach in stages. Typical order: approach_pick, "
     "center_over_cup (if the low hand is >5 mm off the cup), lower_to_grasp, close_gripper, "
-    "transport_to_place, align_* nudges (if the held cup is >3 mm off its slot), lower_to_place, "
+    "transport_to_place, align_* nudges (if the held cup is >4 mm off its slot), lower_to_place, "
     "release, retreat_and_park. Choose the best next primitive.")
 
 
@@ -168,7 +168,7 @@ def make_client(name: str) -> DecisionClient:
     if name == "heuristic":
         return HeuristicDecisionClient()
     if name == "http":   # hard caps: abort runaway runs
-        return HttpDecisionClient(max_calls=90, max_total_tokens=60_000)
+        return HttpDecisionClient(max_calls=130, max_total_tokens=80_000)
     raise SystemExit(f"unknown client {name}")
 
 

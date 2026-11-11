@@ -10,7 +10,7 @@ import numpy as np
 
 
 class PerceptionNoise:
-    def __init__(self, sigma0=0.002, k=0.04, seed=0):
+    def __init__(self, sigma0=0.001, k=0.03, seed=0):
         self.sigma0, self.k = sigma0, k
         self.rng = np.random.default_rng(seed)
 
