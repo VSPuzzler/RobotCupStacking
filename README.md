@@ -18,12 +18,23 @@ DECISIONS_API_KEY=... python -m cupstack.model_driven_stack --client http --log 
 | `cupstack/actions.py` | `ActionSpace`: structured observation, option set + feasibility filter (preconditions + IK dry-run), option → primitive execution |
 | `cupstack/model_driven_stack.py` | the closed loop, JSONL decision log (chosen option, `p_choice`, API confidence, latency, outcome), summary |
 
-**Honest status of the API piece.** No Decisions API key or docs were available when this was
-built, so: (1) the request/response field names in `HttpDecisionClient` follow the proposal's
-prose and are **unverified** — `_build_request` / `_parse_response` are the only places to fix;
-(2) the HTTP client is tested only against a local mock of that assumed shape; (3) the run below
-used the **heuristic stand-in, not a language model**. It reads the same observation and emits
-softmax "probabilities", so the loop, logging and analysis are ready for the real model.
+**API status.** `HttpDecisionClient` talks to the real Decisions API (`POST /v1/decisions`, model
+`gpt-6-luna`). The schema was found by probing the live endpoint: `input` is a message array;
+each question needs `name`, `instructions`, `type: "choice"`, `choices: [{value, description}]`;
+the reply has `answers[{name, choice, probabilities: [{value, probability}], confidence}]` plus
+`usage`. The key is never in the repo or env: it is injected by the sandbox proxy (set
+`DECISIONS_API_KEY=proxy-injected` as a placeholder locally, or a real key in your own shell).
+Image input is not wired up yet (shape not probed).
+
+**Token budget.** ~380 input / 0 output tokens per call (compact state + 11–16 options), ~25 calls
+per pyramid. Every run has hard caps (60 calls / 80k tokens -> `BudgetExceeded` stops the run),
+sub-tasks abort after 3 consecutive primitive failures, and per-call token usage is logged.
+Develop and debug with `--client heuristic` (free); use `--client http` only for real runs.
+
+**First real-model run** (`results/model_driven_gpt6luna_run1.json`, earlier longer prompt): left and right
+base cups placed correctly (5.4 / 5.8 mm); the top cup was lowered and released while ~6 mm off its slot
+and fell off, then the loop kept retrying (46 calls). API latency: median 0.39 s, p95 0.54 s.
+The prompt was then tightened to mention the 3 mm alignment rule; re-run pending.
 
 Option set (≈12–16 offered per decision after filtering): `approach_pick, lower_to_grasp,
 close_gripper, lift_12cm, transport_to_place, lower_to_place, release, retreat_and_park,

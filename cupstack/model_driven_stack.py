@@ -16,19 +16,17 @@ import time
 import numpy as np
 
 from .actions import ActionSpace, SubTask
-from .decisions import DecisionClient, DecisionError, HeuristicDecisionClient, HttpDecisionClient
+from .decisions import BudgetExceeded, DecisionClient, DecisionError, HeuristicDecisionClient, HttpDecisionClient
 from .executor import DualArmSim
 from .primitives import Primitives
 from .scripted_stack import PLAN, SETTLE, START, TARGETS, TOL
 
-MAX_DECISIONS_PER_SUBTASK = 30
+MAX_DECISIONS_PER_SUBTASK = 16
+MAX_CONSECUTIVE_FAILURES = 3      # abort a sub-task early instead of burning API calls
 INSTRUCTIONS = (
-    "You control one robot arm in a dual-arm cup-stacking task. Goal: pick up the named cup and "
-    "place it at its target slot so the three-cup pyramid is built (two base cups, one on top). "
-    "Choose the single best next primitive from the allowed options. Pick the cup up from the "
-    "side with the gripper open and above it, grasp, lift, carry above the slot, lower, release, "
-    "then retreat and park. Use small alignment nudges only if the hand is slightly off. "
-    "Choose 'reobserve' if unsure.")
+    "Robot arm cup-stacking. Place the cup in its target slot. Typical order: approach_pick, "
+    "lower_to_grasp, close_gripper, lift, transport_to_place, (align_* nudges if the cup is >3 mm "
+    "off its slot), lower_to_place, release, retreat_and_park. Choose the best next primitive.")
 
 
 def _pct(xs, q):
@@ -42,17 +40,20 @@ def run(client: DecisionClient, meshcat=None, log_path=None, verbose=True):
     space = ActionSpace(prim)
     sim.hold(1.0)
     wall0 = time.time()
-    records, invalid, failed_subtasks = [], 0, []
+    records, invalid, failed_subtasks, budget_hit = [], 0, [], None
     logf = open(log_path, "w") if log_path else None
 
     for arm, cup in PLAN:
         space.start(SubTask(arm, cup, TARGETS[cup]))
-        done = False
+        done, fails = False, 0
         for step in range(MAX_DECISIONS_PER_SUBTASK):
             state, options = space.observe(), space.options()
             try:
                 d = client.decide(INSTRUCTIONS, state, options)
                 chosen = d.choice if d.choice in {o.id for o in options} else None
+            except BudgetExceeded as e:
+                budget_hit = str(e)
+                break
             except DecisionError as e:
                 d, chosen = None, None
                 if verbose:
@@ -62,11 +63,13 @@ def run(client: DecisionClient, meshcat=None, log_path=None, verbose=True):
                 chosen = "reobserve"
             t_sim0 = sim.time
             res = space.execute(chosen)
+            fails = 0 if res.ok else fails + 1
             rec = {
                 "subtask": f"{arm}:{cup}", "step": step, "chosen": chosen,
                 "p_choice": None if d is None else round(d.p_choice, 4),
                 "api_confidence": None if d is None else d.confidence,
                 "latency_s": None if d is None else round(d.latency_s, 4),
+                "tokens": None if d is None else d.usage.get("total_tokens"),
                 "n_options": len(options), "primitive_ok": res.ok, "info": res.info,
                 "sim_dt_s": round(sim.time - t_sim0, 3), "sim_time_s": round(sim.time, 2),
                 "probs": None if d is None else {k: round(v, 4) for k, v in d.probs.items()},
@@ -81,6 +84,11 @@ def run(client: DecisionClient, meshcat=None, log_path=None, verbose=True):
             if space.subtask_done():
                 done = True
                 break
+            if fails >= MAX_CONSECUTIVE_FAILURES:
+                break
+        if budget_hit:
+            failed_subtasks.append(f"{arm}:{cup} (budget)")
+            break
         if not done:
             failed_subtasks.append(f"{arm}:{cup}")
             break
@@ -101,6 +109,8 @@ def run(client: DecisionClient, meshcat=None, log_path=None, verbose=True):
     if lat:
         out["latency_s"] = {"median": round(statistics.median(lat), 4), "p95": round(_pct(lat, 0.95), 4),
                             "total": round(sum(lat), 3)}
+    out["api_tokens"] = {"calls": getattr(client, "n_calls", 0), "input": getattr(client, "input_tokens", 0),
+                         "output": getattr(client, "output_tokens", 0)}
     out["primitive_failures"] = sum(not r["primitive_ok"] for r in records)
     if logf:
         logf.close()
@@ -110,8 +120,8 @@ def run(client: DecisionClient, meshcat=None, log_path=None, verbose=True):
 def make_client(name: str) -> DecisionClient:
     if name == "heuristic":
         return HeuristicDecisionClient()
-    if name == "http":
-        return HttpDecisionClient()
+    if name == "http":   # hard caps: a full pyramid needs ~25 calls; abort runaway runs
+        return HttpDecisionClient(max_calls=60, max_total_tokens=80_000)
     raise SystemExit(f"unknown client {name}")
 
 

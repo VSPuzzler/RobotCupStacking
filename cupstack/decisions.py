@@ -2,11 +2,11 @@
 
 Two implementations share one interface (`DecisionClient.decide`):
 
-* `HttpDecisionClient`  - POST /v1/decisions as described in the project proposal.
-  NOTE: the request/response field names below follow the proposal's prose description
-  (input / questions[next_action] -> choice, option probabilities, confidence). They have
-  NOT been verified against the real API docs: `_build_request` and `_parse_response` are
-  the only two places to adjust.
+* `HttpDecisionClient`  - POST /v1/decisions. The request/response shapes below were
+  determined by probing the live endpoint (Nov 2026): `input` is a message array; each
+  question needs `name`, `instructions`, `type: "choice"` and `choices: [{value, description}]`;
+  the reply has `answers[{name, choice, probabilities: [{value, probability}], confidence}]`.
+  Image input is not wired up (shape not yet probed).
 * `HeuristicDecisionClient` - deterministic rule-based stand-in (no network). It reads the
   same structured state and emits softmax "probabilities", so the closed loop, logging and
   analysis can be developed and tested offline. It is a baseline, not a language model.
@@ -24,6 +24,10 @@ class DecisionError(RuntimeError):
     pass
 
 
+class BudgetExceeded(DecisionError):
+    """Raised when the configured API call / token budget is used up (stops the whole run)."""
+
+
 @dataclass
 class Option:
     id: str
@@ -37,6 +41,7 @@ class Decision:
     confidence: float | None         # API's separate confidence score (None if unavailable)
     latency_s: float
     raw: dict = field(default_factory=dict)
+    usage: dict = field(default_factory=dict)   # API-reported token usage (empty for offline clients)
 
     @property
     def p_choice(self) -> float:
@@ -56,8 +61,15 @@ class DecisionClient:
 class HttpDecisionClient(DecisionClient):
     name = "http"
 
-    def __init__(self, model="gpt-6-luna", base_url=None, api_key=None, timeout=30.0, retries=2):
+    # Compact view sent to the model: only what it needs to choose (keeps prompts small).
+    STATE_KEYS = ("arm", "gripper", "hand_xyz", "hand_to_cup_xy_mm", "cup_held", "cup_placed",
+                  "cup_to_target_dxdy_mm", "cup_height_above_slot_mm", "grasp_z", "safe_z")
+
+    def __init__(self, model="gpt-6-luna", base_url=None, api_key=None, timeout=30.0, retries=1,
+                 max_calls=None, max_total_tokens=None):
         self.model = model
+        self.max_calls, self.max_total_tokens = max_calls, max_total_tokens
+        self.n_calls = self.input_tokens = self.output_tokens = 0
         self.base_url = (base_url or os.environ.get("DECISIONS_BASE_URL")
                          or "https://api.openai.com").rstrip("/")
         self.api_key = api_key or os.environ.get("DECISIONS_API_KEY") or os.environ.get("OPENAI_API_KEY")
@@ -66,38 +78,43 @@ class HttpDecisionClient(DecisionClient):
         self.timeout, self.retries = timeout, retries
 
     def _build_request(self, instructions, state, options, image_b64):
-        inp = {"instructions": instructions, "state": state}
         if image_b64:
-            inp["image"] = {"type": "base64_png", "data": image_b64}
+            raise DecisionError("image input is not supported yet")
+        view = {k: state[k] for k in self.STATE_KEYS if k in state}
+        view["recent"] = [f"{a['id']}{'' if a['ok'] else ':FAILED'}" for a in state.get("recent_actions", [])[-3:]]
+        user = f"{instructions}\nState: {json.dumps(view, separators=(',', ':'))}"
         return {
             "model": self.model,
-            "input": inp,
+            "input": [{"role": "user", "content": user}],
             "questions": [{
                 "name": "next_action",
+                "instructions": "Choose the single best next primitive for the robot arm.",
                 "type": "choice",
-                "options": [{"id": o.id, "description": o.description} for o in options],
+                "choices": [{"value": o.id, "description": o.description} for o in options],
             }],
         }
 
     @staticmethod
     def _parse_response(body: dict, option_ids: list[str]):
-        """Return (choice, probs, confidence). Accepts a few plausible shapes."""
-        ans = body.get("answers", body)
-        if isinstance(ans, list):
-            ans = next((a for a in ans if a.get("name") == "next_action"), None)
-        elif "next_action" in ans:
-            ans = ans["next_action"]
-        if not isinstance(ans, dict):
-            raise DecisionError(f"cannot find next_action answer in response: {str(body)[:200]}")
-        choice = ans.get("choice") or ans.get("selected")
-        probs = ans.get("probabilities") or ans.get("probs") or {}
-        if isinstance(probs, list):
-            probs = {p.get("id"): p.get("probability") for p in probs}
+        """Return (choice, probs, confidence) from answers[name == next_action]."""
+        ans = next((a for a in body.get("answers", []) if a.get("name") == "next_action"), None)
+        if ans is None:
+            raise DecisionError(f"no next_action answer in response: {str(body)[:200]}")
+        choice = ans.get("choice")
         if choice not in option_ids:
             raise DecisionError(f"response choice {choice!r} is not an offered option")
-        return choice, {k: float(v) for k, v in probs.items()}, ans.get("confidence")
+        probs = {p["value"]: float(p["probability"]) for p in ans.get("probabilities", [])}
+        return choice, probs, ans.get("confidence")
+
+    def _check_budget(self):
+        if self.max_calls is not None and self.n_calls >= self.max_calls:
+            raise BudgetExceeded(f"call budget exhausted ({self.max_calls})")
+        if (self.max_total_tokens is not None
+                and self.input_tokens + self.output_tokens >= self.max_total_tokens):
+            raise BudgetExceeded(f"token budget exhausted ({self.max_total_tokens})")
 
     def decide(self, instructions, state, options, image_b64=None) -> Decision:
+        self._check_budget()
         payload = json.dumps(self._build_request(instructions, state, options, image_b64)).encode()
         req = urllib.request.Request(
             f"{self.base_url}/v1/decisions", data=payload, method="POST",
@@ -110,7 +127,11 @@ class HttpDecisionClient(DecisionClient):
                     body = json.loads(r.read())
                 dt = time.perf_counter() - t0
                 choice, probs, conf = self._parse_response(body, [o.id for o in options])
-                return Decision(choice, probs, conf, dt, body)
+                usage = body.get("usage", {})
+                self.n_calls += 1
+                self.input_tokens += usage.get("input_tokens", 0)
+                self.output_tokens += usage.get("output_tokens", 0)
+                return Decision(choice, probs, conf, dt, {}, usage)
             except urllib.error.HTTPError as e:
                 last = DecisionError(f"HTTP {e.code}: {e.read()[:200]!r}")
                 if e.code not in (429, 500, 502, 503, 504):
