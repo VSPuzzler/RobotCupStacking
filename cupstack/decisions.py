@@ -164,9 +164,13 @@ class HeuristicDecisionClient(DecisionClient):
             return "release"
         if g == "closed_empty":                      # missed grasp: reopen via release
             return "release"
-        if s["hand_to_cup_xy_mm"] > 12:
-            return "approach_pick"
-        if hand[2] > s["grasp_z"] + 0.006:
+        hz, dxy = hand[2], s["hand_to_cup_xy_mm"]
+        if hz >= s["safe_z"] - 0.03:                 # still at transit height
+            if dxy > 12:
+                return "approach_pick"
+        elif dxy > 6:                                # low but off-centre: re-centre first
+            return "center_over_cup"
+        if hz > s["grasp_z"] + 0.006:
             return "lower_to_grasp"
         if cup[2] < 0.06:                            # cup still on the table, hand is low
             return "close_gripper"

@@ -109,9 +109,10 @@ class Primitives:
         return res
 
     # ---- composite scripted routine --------------------------------------------------
-    def pick_and_place(self, arm, cup, target_xy, target_cup_z):
-        """Scripted pick of `cup` and place with its centre at (target_xy, target_cup_z)."""
-        cx, cy, _ = self.sim.cup_pose(cup).translation()
+    def pick_and_place(self, arm, cup, target_xy, target_cup_z, cup_xy=None):
+        """Scripted pick of `cup` and place with its centre at (target_xy, target_cup_z).
+        `cup_xy` overrides the (otherwise exact) cup position, e.g. with a noisy reading."""
+        cx, cy = cup_xy if cup_xy is not None else self.sim.cup_pose(cup).translation()[:2]
         steps = [
             lambda: self.approach(arm, (cx, cy), Z_SAFE),
             lambda: self.lower(arm, Z_SAFE - Z_GRASP),

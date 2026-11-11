@@ -25,20 +25,32 @@ TOL = 0.02                # placement tolerance (m)
 SETTLE = 3.0              # must stay put this long after final release (s)
 
 
-def run(meshcat=None, verbose=True):
-    sim = DualArmSim(START, meshcat)
+def run(meshcat=None, verbose=True, seed=0, noise=False):
+    """Open-loop scripted pyramid. With noise=True the pick positions come from a single noisy
+    reading taken from the home pose (same noise model as the closed-loop runs); no feedback."""
+    from .perception import PerceptionNoise
+    from .scenarios import sample_starts
+    from .scene import Q_HOME
+    starts = sample_starts(seed)
+    sim = DualArmSim(starts, meshcat)
     prim = Primitives(sim)
+    pn = PerceptionNoise(seed=1000 + seed) if noise else None
     sim.hold(1.0)
     wall0 = time.time()
     for arm, cup in PLAN:
         tx, ty, tz = TARGETS[cup]
-        r = prim.pick_and_place(arm, cup, (tx, ty), tz)
+        cup_xy = None
+        if pn is not None:
+            hand = prim.ik.fk(arm, Q_HOME[arm]).translation()
+            cup_xy = pn.read(sim.cup_pose(cup).translation(), hand)[:2]
+        r = prim.pick_and_place(arm, cup, (tx, ty), tz, cup_xy)
         if verbose:
             print(f"[{sim.time:6.1f}s] {arm:5s} {cup:9s} -> {'ok' if r.ok else 'FAILED: ' + r.name + ' ' + r.info}")
         if not r.ok:
             break
     sim.hold(SETTLE)
-    out = {"sim_time_s": sim.time, "wall_time_s": time.time() - wall0, "cups": {}}
+    out = {"client": "scripted_open_loop", "condition": "open_loop", "seed": seed, "noise": bool(noise),
+           "starts": starts, "sim_time_s": sim.time, "wall_time_s": time.time() - wall0, "cups": {}}
     ok = True
     for cup, (tx, ty, tz) in TARGETS.items():
         p = sim.cup_pose(cup).translation()
@@ -46,6 +58,8 @@ def run(meshcat=None, verbose=True):
         out["cups"][cup] = {"pos": p.round(4).tolist(), "error_m": round(err, 4)}
         ok &= err < TOL
     out["success"] = bool(ok)
+    out["collapsed"] = bool(any(v["error_m"] > 0.05 for v in out["cups"].values()))
+    out["n_decisions"] = 0
     out["primitive_log"] = [r.__dict__ for r in prim.log]
     return out
 
@@ -54,13 +68,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--html", help="write a Meshcat recording (self-contained HTML)")
     ap.add_argument("--json", help="write result summary JSON")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--noise", action="store_true")
     args = ap.parse_args()
     meshcat = None
     if args.html:
         from pydrake.all import StartMeshcat
         meshcat = StartMeshcat()
         meshcat.StartRecording(set_visualizations_while_recording=False)
-    out = run(meshcat)
+    out = run(meshcat, seed=args.seed, noise=args.noise)
     if meshcat is not None:
         meshcat.StopRecording(); meshcat.PublishRecording()
         open(args.html, "w").write(meshcat.StaticHtml())
