@@ -14,7 +14,8 @@ from .ik import cartesian_path, joint_trajectory, shared_ik, top_down_pose
 from .scene import ARM_NAMES, CUP_HEIGHT, HOME_YAW, Q_HOME, WSG_CLOSED, WSG_OPEN
 
 Z_SAFE = 0.32          # grasp-frame height for free-space transit (clears stacked cups)
-Z_GRASP = 0.055        # grasp-frame height when pinching a cup on the table (cup centre + 1 cm)
+Z_GRASP = 0.047        # grasp-frame height when pinching a cup on the table (~cup centre + 2 mm).
+                       # Grasping at centre height + slow motion stops the cup swinging about the pinch axis.
 GRASP_DZ = Z_GRASP - CUP_HEIGHT / 2   # grasp point relative to cup centre
 
 
@@ -36,7 +37,7 @@ class Primitives:
     def ee(self, arm) -> RigidTransform:
         return self.ik.fk(arm, self.sim.q(arm))
 
-    def _linear(self, arm, X_goal, name, v_scale=0.5):
+    def _linear(self, arm, X_goal, name, v_scale=0.3):
         t0 = self.sim.time
         other = ARM_NAMES[1 - ARM_NAMES.index(arm)]
         qs = cartesian_path(arm, X_goal, self.sim.q(arm), self.sim.q(other))
