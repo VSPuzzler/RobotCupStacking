@@ -51,7 +51,7 @@ def test_model_driven_pyramid_and_option_filtering(tmp_path):
 
 def test_invalid_choices_fall_back_to_reobserve_and_fail_subtask():
     from cupstack.decisions import Decision, DecisionClient
-    from cupstack.model_driven_stack import MAX_DECISIONS_PER_SUBTASK, run
+    from cupstack.model_driven_stack import MAX_SAME_OPTION_RUN, run
 
     class Bad(DecisionClient):
         name = "bad"
@@ -61,4 +61,4 @@ def test_invalid_choices_fall_back_to_reobserve_and_fail_subtask():
 
     out = run(Bad(), verbose=False)
     assert not out["success"] and out["failed_subtasks"] == ["left:cup_left"]
-    assert out["invalid_decisions"] == MAX_DECISIONS_PER_SUBTASK
+    assert out["invalid_decisions"] == MAX_SAME_OPTION_RUN      # stuck-loop abort, not the full budget

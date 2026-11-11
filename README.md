@@ -1,6 +1,12 @@
 # Confidence-Aware Decision-Making for Dual-Arm Robotic Cup Stacking
 6.4210 Robotic Manipulation final project — Vineet Saravanan, Akshar Cowlagi, Ishaan Vohra
 
+## Final status — see [`docs/REPORT.md`](docs/REPORT.md) and `results/summary.md`
+Complete system + pilot-scale experiments (real `gpt-6-luna` Decisions API; fixed-step vs confidence-aware vs open-loop vs rule-based
+baselines; calibration; latency). Headline: the loop works and beats open loop under noise, but with n=2 per condition there is
+**no detectable benefit from confidence-scaled stepping**; π₀.₅ comparison could not be run here (no GPU, OpenPI blocked) — details in the report.
+*Numbers in the Update 1/2 sections below predate the grasp-height/speed fix (cups swung in the grasp) and are kept as history.*
+
 ## Status: Progress Update 2 (Nov 13) — model-driven closed loop
 
 The pyramid is now built by a **decision loop**: per sub-task (arm, cup, slot, assigned
