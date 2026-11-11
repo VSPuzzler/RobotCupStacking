@@ -34,7 +34,14 @@ Develop and debug with `--client heuristic` (free); use `--client http` only for
 **First real-model run** (`results/model_driven_gpt6luna_run1.json`, earlier longer prompt): left and right
 base cups placed correctly (5.4 / 5.8 mm); the top cup was lowered and released while ~6 mm off its slot
 and fell off, then the loop kept retrying (46 calls). API latency: median 0.39 s, p95 0.54 s.
-The prompt was then tightened to mention the 3 mm alignment rule; re-run pending.
+The prompt was then tightened to mention the 3 mm alignment rule.
+
+**Re-runs with the tightened prompt** (`results/*_gpt6luna_run{2,3,4}.*`): 3/3 succeeded, 25 decisions each,
+0 invalid, 0 primitive failures; placement errors 5.4 / 5.5 / 7.0 mm (left base / right base / top);
+12,435 input tokens and 0 output tokens per run (37k total); latency median ~0.30 s, p95 ~0.45 s.
+The three runs are *identical* (same choices, same errors): the model and simulator are both
+deterministic here, so they are replicates of one trajectory, not independent samples. Variance
+has to come from randomized start positions (next step).
 
 Option set (≈12–16 offered per decision after filtering): `approach_pick, lower_to_grasp,
 close_gripper, lift_12cm, transport_to_place, lower_to_place, release, retreat_and_park,
