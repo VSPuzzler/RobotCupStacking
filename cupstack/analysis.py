@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 CRITICAL = ("close_gripper", "lower_to_place", "release")   # decisions whose outcome is checkable
+CLIP_MM = 250.0                                            # cap on per-cup error used in means
 
 
 def load(d):
@@ -56,10 +57,12 @@ def per_condition(runs):
     rows = {}
     for c, rs in by.items():
         n = len(rs)
-        err = [e["error_m"] * 1000 for r in rs for e in r["cups"].values()]
-        top = [r["cups"]["cup_top"]["error_m"] * 1000 for r in rs]
+        clip = lambda e: min(e * 1000, CLIP_MM)          # a cup flung across the room would dominate means
+        err = [clip(e["error_m"]) for r in rs for e in r["cups"].values()]
+        top = [clip(r["cups"]["cup_top"]["error_m"]) for r in rs]
+        ejected = sum(any(e["error_m"] > 1.0 for e in r["cups"].values()) for r in rs)
         rows[c] = dict(
-            n=n, success=sum(r["success"] for r in rs), collapsed=sum(r.get("collapsed", False) for r in rs),
+            n=n, ejected=ejected, success=sum(r["success"] for r in rs), collapsed=sum(r.get("collapsed", False) for r in rs),
             decisions=statistics.mean(r["n_decisions"] for r in rs),
             tokens=statistics.mean(r.get("api_tokens", {}).get("input", 0) for r in rs),
             sim_time=statistics.mean(r["sim_time_s"] for r in rs),
@@ -114,15 +117,15 @@ def fmt(v, nd=1):
 
 
 def table(rows, order):
-    h = ("| condition | runs | success | collapsed | decisions | input tok/run | mean err (mm) | top-cup err (mm) "
-         "| prim. fails | sim time (s) | lat med / p95 (s) |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+    h = ("| condition | runs | success | collapsed | decisions | input tok/run | mean err (mm, clipped 250) | top-cup err (mm, clipped 250) "
+         "| prim. fails | sim time (s) | lat med / p95 (s) | ejected cups |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n")
     for c in order:
         if c in rows:
             r = rows[c]
             lat = "–" if r["lat_med"] is None else f"{r['lat_med']:.2f} / {r['lat_p95']:.2f}"
             h += (f"| {c} | {r['n']} | {r['success']}/{r['n']} | {r['collapsed']} | {fmt(r['decisions'])} | "
                   f"{fmt(r['tokens'], 0)} | {fmt(r['mean_err_mm'])} | {fmt(r['top_err_mm'])} | "
-                  f"{fmt(r['prim_fail'])} | {fmt(r['sim_time'])} | {lat} |\n")
+                  f"{fmt(r['prim_fail'])} | {fmt(r['sim_time'])} | {lat} | {r['ejected']} |\n")
     return h
 
 
