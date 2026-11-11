@@ -37,28 +37,30 @@ Like-for-like on seeds 1, 3 and 4 (every method ran all three seeds, same noise 
 | rule-based closed loop, matched | 3 | 1/3 | 61.7 | 0 | 162.4 |
 | rule-based closed loop, fixed | 3 | 1/3 | 48.3 | 0 | 168.8 |
 | gpt-6-luna, coarse | 3 | 3/3 | 31.3 | 15,083 | 4.9 |
+| gpt-6-luna, matched | 3 | 1/3 | 51.0 | 24,840 | 170.2 |
 | gpt-6-luna, fixed | 3 | 1/3 | 52.7 | 25,461 | 109.7 |
 | gpt-6-luna, conf | 3 | 2/3 | 45.0 | 21,776 | 84.3 |
 | gpt-6-luna, conf_corr | 3 | 0/3 | 49.7 | 24,296 | 197.1 |
 
-Full tables: `results/summary.md`; figures: `results/figures/`. (`matched` was only run for the rule-based client.)
+Full tables: `results/summary.md`; figures: `results/figures/`.
 
 **Findings**
 1. *The real decision model can drive the primitives to completion.* With exact poses and fixed starts it built the pyramid
-   3/3 times (identical runs; model and sim deterministic there); with noise and random starts it succeeded in 6/12 runs.
+   3/3 times (identical runs; model and sim deterministic there); with noise and random starts it succeeded in 7/15 runs (coarse 3/3, conf 2/3, matched 1/3, fixed 1/3, conf_corr 0/3).
 2. *Closing the loop beats open loop under noise on these seeds* (scripted open-loop 1/3; gpt-6-luna coarse 3/3; rule-based coarse 2/3) — n is tiny.
 3. *Confidence-aware stepping did not beat the simplest policy.* `coarse` (one shot per motion, fewest decisions) was best, 3/3. Among the
    step-limited conditions, confidence-scaled `conf` (2/3, 45 decisions) was ahead of `fixed` (1/3, 52.7 decisions) at similar cost,
-   which is the comparison the proposal cares about — but 2/3 vs 1/3 is not distinguishable from chance. `conf_corr` (reading-averaging) was worst, 0/3
+   which is the comparison the proposal cares about — but 2/3 vs 1/3 is not distinguishable from chance. The observation-matched control
+   (`matched`, constant 10 cm steps, 51 decisions) also scored 1/3, so `conf`'s edge over fixed stepping is not explained by extra feedback alone — nor is it demonstrated to come from confidence. `conf_corr` (reading-averaging) was worst, 0/3
    (coarse 3/3 vs conf_corr 0/3 is the only contrast near significance: Fisher exact two-sided p = 0.10, and it is one of several comparisons).
    Finer stepping costs 40–70% more decisions/tokens and, under a fixed decision budget, gives more chances for the top-cup placement to fail.
-4. *Failures concentrate at the top cup* (narrow 2 cm support strips); several runs ended with a cup toppled, and 2/12 real-model runs
+4. *Failures concentrate at the top cup* (narrow 2 cm support strips); several runs ended with a cup toppled, and 2/15 real-model runs
    had a cup ejected by a violent simulator contact (counted as failures; errors clipped at 250 mm in means).
-5. *Confidence is weakly informative.* Over 145 checkable "critical" decisions (grasp / lower-onto-slot / release), success rate by
-   `p_choice` bin: <0.6: 69% (n=83), 0.6–0.9: 75% (n=57), ≥0.9: 100% (n=5); AUROC 0.61 for `p_choice` and 0.61 for the API
-   confidence (Brier 0.237 / 0.261; base success rate 72%). At sub-task level, min `p_choice` separates success from failure better
-   (AUROC 0.89) but on only 33 sub-tasks that are not independent. The model is rarely very confident (median `p_choice` ≈ 0.45 in the tuning pilot), so thresholds must be tuned per prompt.
-6. *Latency is not the bottleneck.* Median ≈ 0.30 s, p95 0.53–0.62 s per decision; ~45 decisions ≈ 14 s of API time per pyramid versus ~40–51 s
+5. *Confidence is weakly informative.* Over 172 checkable "critical" decisions (grasp / lower-onto-slot / release), success rate by
+   `p_choice` bin: <0.6: 63% (n=105), 0.6–0.9: 74% (n=62), ≥0.9: 100% (n=5); AUROC 0.63 for `p_choice` and 0.63 for the API
+   confidence (Brier 0.237 / 0.259; base success rate 68%). At sub-task level, min `p_choice` separates success from failure better
+   (AUROC 0.88) but on only 39 sub-tasks that are not independent. The model is rarely very confident (median `p_choice` ≈ 0.45 in the tuning pilot), so thresholds must be tuned per prompt.
+6. *Latency is not the bottleneck.* Median ≈ 0.30 s, p95 0.47–0.62 s per decision; ~45 decisions ≈ 14 s of API time per pyramid versus ~40–51 s
    of simulated motion. Decisions occur at primitive boundaries (≈1 per simulated second). Text-only vs multimodal was **not** measured
    (image-input request shape not probed).
 7. *A physical modelling issue mattered more than any decision-policy choice.* Early random-layout failures traced to the held cup swinging about
@@ -75,7 +77,7 @@ Full tables: `results/summary.md`; figures: `results/figures/`. (`matched` was o
   the `pi05_libero` checkpoint and LIBERO installed; report success + latency there next to this system's numbers, as the proposal specifies.
 
 ## 4. Limitations (important)
-* n = 3 per real-model condition (seeds 1, 3, 4); the `matched` real-model control was not run (token budget); results are not statistically meaningful.
+* n = 3 per real-model condition (seeds 1, 3, 4); results are not statistically meaningful.
 * Confidence thresholds were tuned on one pilot run (seed 2) — excluded from evaluation, but a single run.
 * Perception noise is a synthetic assumption; hand pose is exact; termination of a sub-task uses ground truth (oracle), not a perception-based check.
 * Targets for the top cup are nominal slot positions, not the observed base-cup positions.
@@ -85,8 +87,8 @@ Full tables: `results/summary.md`; figures: `results/figures/`. (`matched` was o
 * Multimodal input, disturbance recovery, model-selected arm assignment and the six-cup pyramid were not attempted.
 
 ## 5. Spend
-≈ 0.67 M input tokens and 0 output tokens in total across all real-model runs: 260k final batch (12 runs), 309k an earlier batch that failed because of
-a design bug (archived in `results/archive/v1_gpt6luna_flawed/`), 39k threshold-tuning pilot, ~60k earlier nominal-start runs. About half was waste from that bug —
+≈ 0.74 M input tokens and 0 output tokens in total across all real-model runs: 334k final batches (15 runs), 309k an earlier batch that failed because of
+a design bug (archived in `results/archive/v1_gpt6luna_flawed/`), 39k threshold-tuning pilot, ~60k earlier nominal-start runs. About 40% was waste from that bug —
 my error (no single-run sanity check first).
 
 ## 6. Reproduce
@@ -95,6 +97,6 @@ pip install -r requirements.txt
 python -m pytest -q                                                     # ~2 min
 python -m cupstack.scripted_stack --seed 1 --noise 0.03                 # open-loop baseline
 python -m cupstack.experiments --client heuristic --conditions coarse fixed matched --seeds 1 3 4 --noise 0.03 --out results/exp_heuristic
-DECISIONS_API_KEY=... python -m cupstack.experiments --client http --conditions coarse fixed conf conf_corr --seeds 1 3 4 --noise 0.03 --out results/exp_gpt6luna --token-ceiling 270000
+DECISIONS_API_KEY=... python -m cupstack.experiments --client http --conditions coarse fixed matched conf conf_corr --seeds 1 3 4 --noise 0.03 --out results/exp_gpt6luna --token-ceiling 340000
 python -m cupstack.analysis --dirs results/exp_gpt6luna:gpt-6-luna results/exp_heuristic:heuristic --scripted results/exp_scripted
 ```

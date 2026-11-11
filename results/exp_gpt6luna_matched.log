@@ -1,0 +1,4 @@
+matched   s1 success=True dec=62 err_mm={'cup_left': 2.7, 'cup_right': 2.2, 'cup_top': 10.7}
+matched   s3 success=False dec=36 err_mm={'cup_left': 273.5, 'cup_right': 194.1, 'cup_top': 250.8}
+matched   s4 success=False dec=55 err_mm={'cup_left': 2.1, 'cup_right': 102.2, 'cup_top': 296.2}
+total api input tokens in results/exp_gpt6luna : 334369

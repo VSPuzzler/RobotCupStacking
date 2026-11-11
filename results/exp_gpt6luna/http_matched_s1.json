@@ -1,0 +1,64 @@
+{
+ "client": "http",
+ "condition": "matched",
+ "seed": 1,
+ "noise": 0.03,
+ "starts": {
+  "cup_left": [
+   0.4032,
+   -0.3415
+  ],
+  "cup_right": [
+   0.4247,
+   0.3243
+  ],
+  "cup_top": [
+   0.5058,
+   -0.1499
+  ]
+ },
+ "sim_time_s": 40.51,
+ "wall_time_s": 65.9,
+ "cups": {
+  "cup_left": {
+   "pos": [
+    0.348,
+    -0.0482,
+    0.045
+   ],
+   "error_m": 0.0027
+  },
+  "cup_right": {
+   "pos": [
+    0.3496,
+    0.0521,
+    0.045
+   ],
+   "error_m": 0.0022
+  },
+  "cup_top": {
+   "pos": [
+    0.3604,
+    -0.0026,
+    0.135
+   ],
+   "error_m": 0.0107
+  }
+ },
+ "n_decisions": 62,
+ "invalid_decisions": 0,
+ "failed_subtasks": [],
+ "success": true,
+ "collapsed": false,
+ "latency_s": {
+  "median": 0.2813,
+  "p95": 0.4645,
+  "total": 18.448
+ },
+ "api_tokens": {
+  "calls": 62,
+  "input": 30085,
+  "output": 0
+ },
+ "primitive_failures": 0
+}

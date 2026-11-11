@@ -1,39 +1,40 @@
 # Experiment summary
 
-## gpt-6-luna  (12 closed-loop runs from `results/exp_gpt6luna`)
+## gpt-6-luna  (15 closed-loop runs from `results/exp_gpt6luna`)
 
 | condition | runs | success | collapsed | decisions | input tok/run | mean err (mm, clipped 250) | top-cup err (mm, clipped 250) | prim. fails | sim time (s) | lat med / p95 (s) | ejected cups |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | open_loop | 3 | 1/3 | 2 | 0 | 0 | 46.9 | 112.9 | 0 | 32.7 | – | 0 |
 | coarse | 3 | 3/3 | 0 | 31.3 | 15083 | 5.9 | 4.9 | 0 | 41.5 | 0.29 / 0.60 | 0 |
+| matched | 3 | 1/3 | 2 | 51 | 24840 | 118.2 | 170.2 | 0 | 33.5 | 0.28 / 0.47 | 0 |
 | fixed | 3 | 1/3 | 2 | 52.7 | 25461 | 76.6 | 109.7 | 0 | 40.4 | 0.31 / 0.53 | 1 |
 | conf | 3 | 2/3 | 1 | 45 | 21776 | 34.4 | 84.3 | 0 | 44.0 | 0.30 / 0.62 | 0 |
 | conf_corr | 3 | 0/3 | 3 | 49.7 | 24296 | 117.4 | 197.1 | 0.3 | 51.2 | 0.29 / 0.61 | 1 |
 
 
-### Calibration (536 decisions)
+### Calibration (689 decisions)
 
 ```json
 {
- "n_decisions": 536,
+ "n_decisions": 689,
  "p_choice": {
-  "primitive_ok_rate": 0.9981343283582089,
-  "critical_n": 145,
-  "critical_success_rate": 0.7241379310344828,
-  "critical_auroc": 0.6076190476190476,
-  "critical_brier": 0.23674344827586205,
+  "primitive_ok_rate": 0.9985486211901307,
+  "critical_n": 172,
+  "critical_success_rate": 0.6802325581395349,
+  "critical_auroc": 0.628982128982129,
+  "critical_brier": 0.23694767441860462,
   "bins": [
    {
     "range": "[0.0,0.6)",
-    "n": 83,
-    "success_rate": 0.6867469879518072,
-    "mean_conf": 0.4125301204819277
+    "n": 105,
+    "success_rate": 0.6285714285714286,
+    "mean_conf": 0.4084761904761905
    },
    {
     "range": "[0.6,0.9)",
-    "n": 57,
-    "success_rate": 0.7543859649122807,
-    "mean_conf": 0.6929824561403509
+    "n": 62,
+    "success_rate": 0.7419354838709677,
+    "mean_conf": 0.6946774193548387
    },
    {
     "range": "[0.9,1.0)",
@@ -44,23 +45,23 @@
   ]
  },
  "api_confidence": {
-  "primitive_ok_rate": 0.9981343283582089,
-  "critical_n": 145,
-  "critical_success_rate": 0.7241379310344828,
-  "critical_auroc": 0.6046428571428571,
-  "critical_brier": 0.2614551724137931,
+  "primitive_ok_rate": 0.9985486211901307,
+  "critical_n": 172,
+  "critical_success_rate": 0.6802325581395349,
+  "critical_auroc": 0.6256410256410256,
+  "critical_brier": 0.25884069767441864,
   "bins": [
    {
     "range": "[0.0,0.6)",
-    "n": 98,
-    "success_rate": 0.7040816326530612,
-    "mean_conf": 0.3856122448979592
+    "n": 121,
+    "success_rate": 0.6528925619834711,
+    "mean_conf": 0.3771074380165289
    },
    {
     "range": "[0.6,0.9)",
-    "n": 42,
-    "success_rate": 0.7380952380952381,
-    "mean_conf": 0.6923809523809524
+    "n": 46,
+    "success_rate": 0.717391304347826,
+    "mean_conf": 0.6943478260869566
    },
    {
     "range": "[0.9,1.0)",
@@ -71,9 +72,9 @@
   ]
  },
  "subtask": {
-  "n": 33,
-  "success_rate": 0.7272727272727273,
-  "auroc_min_p_choice": 0.8912037037037037
+  "n": 39,
+  "success_rate": 0.717948717948718,
+  "auroc_min_p_choice": 0.8766233766233766
  }
 }
 ```
