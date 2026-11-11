@@ -25,7 +25,7 @@ TOL = 0.02                # placement tolerance (m)
 SETTLE = 3.0              # must stay put this long after final release (s)
 
 
-def run(meshcat=None, verbose=True, seed=0, noise=False):
+def run(meshcat=None, verbose=True, seed=0, noise=0.0):
     """Open-loop scripted pyramid. With noise=True the pick positions come from a single noisy
     reading taken from the home pose (same noise model as the closed-loop runs); no feedback."""
     from .perception import PerceptionNoise
@@ -34,7 +34,7 @@ def run(meshcat=None, verbose=True, seed=0, noise=False):
     starts = sample_starts(seed)
     sim = DualArmSim(starts, meshcat)
     prim = Primitives(sim)
-    pn = PerceptionNoise(seed=1000 + seed) if noise else None
+    pn = PerceptionNoise(k=0.02 if noise is True else float(noise), seed=1000 + seed) if noise else None
     sim.hold(1.0)
     wall0 = time.time()
     for arm, cup in PLAN:
@@ -49,7 +49,7 @@ def run(meshcat=None, verbose=True, seed=0, noise=False):
         if not r.ok:
             break
     sim.hold(SETTLE)
-    out = {"client": "scripted_open_loop", "condition": "open_loop", "seed": seed, "noise": bool(noise),
+    out = {"client": "scripted_open_loop", "condition": "open_loop", "seed": seed, "noise": float(noise),
            "starts": starts, "sim_time_s": sim.time, "wall_time_s": time.time() - wall0, "cups": {}}
     ok = True
     for cup, (tx, ty, tz) in TARGETS.items():
@@ -69,7 +69,7 @@ def main():
     ap.add_argument("--html", help="write a Meshcat recording (self-contained HTML)")
     ap.add_argument("--json", help="write result summary JSON")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--noise", action="store_true")
+    ap.add_argument("--noise", type=float, default=0.0)
     args = ap.parse_args()
     meshcat = None
     if args.html:

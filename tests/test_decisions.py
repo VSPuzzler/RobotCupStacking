@@ -83,7 +83,7 @@ def test_http_requires_key(monkeypatch):
 
 def _state(**kw):
     s = dict(gripper={"state": "open"}, hand_xyz=[0.3, -0.2, 0.3], cup_xyz=[0.35, -0.3, 0.045],
-             cup_held=False, cup_placed=False, hand_to_cup_xy_mm=120.0, grasp_z=0.055,
+             cup_held=False, cup_placed=False, hand_to_cup_xy_mm=120.0, grasp_z=0.047, safe_z=0.32,
              cup_to_target_dxdy_mm=[0.0, 0.0], cup_height_above_slot_mm=0.0)
     s.update(kw)
     return s

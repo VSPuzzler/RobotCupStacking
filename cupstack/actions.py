@@ -118,31 +118,31 @@ class ActionSpace:
             if ok:
                 opts.append(Option(i, d))
 
-        add("approach_pick", "Move the open hand toward a pre-grasp pose above the cup at safe height.",
+        add("approach_pick", "Move open hand toward above the cup, at safe height.",
             open_ and not held and self._reachable([cup[0], cup[1], Z_SAFE]))
-        add("center_over_cup", "Shift the open hand horizontally (same height) to be centered over the cup.",
+        add("center_over_cup", "Shift open hand horizontally to center over the cup.",
             open_ and not held and hand[2] < Z_SAFE - 0.01 and f["hand_cup_xy"] > 0.002
             and self._reachable([cup[0], cup[1], hand[2]]))
-        add("lower_to_grasp", "Lower the open hand straight down toward grasp height around the cup.",
+        add("lower_to_grasp", "Lower open hand toward grasp height.",
             open_ and f["hand_cup_xy"] < LOWER_GATE and hand[2] > Z_GRASP + 0.005)
-        add("close_gripper", "Close the gripper on the cup (hand must be at grasp height around it).",
+        add("close_gripper", "Close gripper on the cup (hand at grasp height).",
             open_ and above_cup and low)
-        add("lift_12cm", "Raise the hand (and any held cup) 12 cm.", f["gstate"] != "closed_empty")
-        add("transport_to_place", "Carry the held cup toward the point above the target slot.",
+        add("lift_12cm", "Raise the hand 12 cm.", f["gstate"] != "closed_empty")
+        add("transport_to_place", "Carry held cup toward above the target slot.",
             held and self._reachable([*(tgt[:2] - f["offset"]), self.place_z + CARRY_LIFT]))
-        add("lower_to_place", "Lower the held cup onto its target slot until it nearly touches.",
+        add("lower_to_place", "Lower held cup onto its slot.",
             above_tgt and lower_dz > 0.003)
-        add("release", "Open the gripper (releases a held cup, or reopens after a missed grasp).",
+        add("release", "Open the gripper (release the cup).",
             f["gstate"] != "open")
-        add("retreat_and_park", "Lift the open hand clear and return it to its home pose.", open_)
+        add("retreat_and_park", "Lift clear and return hand home.", open_)
         for ax in ("x", "y"):
             for sign in (+1, -1):
                 add(f"align_{ax}_{'plus' if sign > 0 else 'minus'}_5mm",
-                    f"Shift the hand {'+' if sign > 0 else '-'}{ax} by 5 mm in the world frame.",
+                    f"Shift hand {'+' if sign > 0 else '-'}{ax} 5 mm.",
                     hand[2] < Z_SAFE + 0.01)
         add("lower_10mm", "Lower the hand by 10 mm.", hand[2] - 0.01 > Z_GRASP - 0.002)
         add("lift_10mm", "Raise the hand by 10 mm.", hand[2] + 0.01 < Z_SAFE + 0.05)
-        add("reobserve", "Do nothing for 0.1 s and re-read the state.")
+        add("reobserve", "Wait and re-read the state.")
         return opts
 
     # ---- execution -------------------------------------------------------------------

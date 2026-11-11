@@ -37,17 +37,15 @@ MAX_CONSECUTIVE_FAILURES = 3      # abort a sub-task early instead of burning AP
 MAX_SAME_OPTION_RUN = 12          # ...or when the same option is chosen this many times in a row
 CONDITIONS = ("coarse", "fixed", "matched", "conf", "conf_corr")
 S_FIXED, S_MATCHED = 0.15, 0.10   # m
-CONF_HI, CONF_LO = 0.9, 0.6       # p_choice thresholds for `conf` policies
+CONF_HI, CONF_LO = 0.65, 0.33     # p_choice thresholds for `conf` policies (terciles of a pilot run, seed 2)
 CONF_STEPS = {"hi": None, "mid": 0.15, "lo": 0.05}
 N_AVG = 4
 
 INSTRUCTIONS = (
-    "Robot arm cup-stacking. Place the cup in its target slot. Cup readings are noisy when the hand "
-    "is far (+-15 mm) and accurate when close, so approach in stages: approach_pick at most twice, "
-    "then once the hand is within ~30 mm of the cup, lower_to_grasp; if the lowered hand is >5 mm off "
-    "the cup use center_over_cup, then lower again. Then close_gripper, transport_to_place, align_* "
-    "nudges (if the held cup is >4 mm off its slot), lower_to_place, release, retreat_and_park. "
-    "Choose the best next primitive.")
+    "Cup-stacking arm; place the cup in its slot. Cup readings are noisy far away (+-15 mm), accurate "
+    "close up. Order: approach_pick (<=2x), lower_to_grasp once within ~30 mm, center_over_cup if the "
+    "low hand is >5 mm off, close_gripper, transport_to_place, align_* if held cup >4 mm off slot, "
+    "lower_to_place, release, retreat_and_park. Pick the best next primitive.")
 
 
 def step_policy(condition: str, p_choice: float | None, option: str):
@@ -74,7 +72,8 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
     starts = sample_starts(seed)
     sim = DualArmSim(starts, meshcat)
     prim = Primitives(sim)
-    space = ActionSpace(prim, PerceptionNoise(seed=1000 + seed) if noise else None)
+    k = 0.02 if noise is True else float(noise)      # noise: False | True (default slope) | slope k (m/m)
+    space = ActionSpace(prim, PerceptionNoise(k=k, seed=1000 + seed) if noise else None)
     sim.hold(1.0)
     wall0 = time.time()
     records, invalid, failed_subtasks, budget_hit = [], 0, [], None
@@ -143,7 +142,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             break
 
     sim.hold(SETTLE)
-    out = {"client": client.name, "condition": condition, "seed": seed, "noise": bool(noise),
+    out = {"client": client.name, "condition": condition, "seed": seed, "noise": float(noise),
            "starts": starts, "sim_time_s": round(sim.time, 2),
            "wall_time_s": round(time.time() - wall0, 1), "cups": {},
            "n_decisions": len(records), "invalid_decisions": invalid,
@@ -172,7 +171,7 @@ def make_client(name: str) -> DecisionClient:
     if name == "heuristic":
         return HeuristicDecisionClient()
     if name == "http":   # hard caps: abort runaway runs
-        return HttpDecisionClient(max_calls=100, max_total_tokens=60_000)
+        return HttpDecisionClient(max_calls=70, max_total_tokens=40_000)
     raise SystemExit(f"unknown client {name}")
 
 
@@ -181,7 +180,8 @@ def main():
     ap.add_argument("--client", choices=["heuristic", "http"], default="heuristic")
     ap.add_argument("--condition", choices=CONDITIONS, default="coarse")
     ap.add_argument("--seed", type=int, default=0, help="0 = nominal fixed layout")
-    ap.add_argument("--noise", action="store_true", help="inject distance-dependent perception noise")
+    ap.add_argument("--noise", type=float, nargs="?", const=0.02, default=0.0,
+                    help="perception-noise slope k (sigma = 1mm + k*distance); bare flag = 0.02")
     ap.add_argument("--log", help="JSONL decision log")
     ap.add_argument("--json", help="summary JSON")
     ap.add_argument("--html", help="Meshcat recording")

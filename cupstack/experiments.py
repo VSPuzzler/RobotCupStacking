@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--client", choices=["heuristic", "http"], default="heuristic")
     ap.add_argument("--conditions", nargs="+", required=True)
     ap.add_argument("--seeds", nargs="+", type=int, required=True)
-    ap.add_argument("--noise", action="store_true")
+    ap.add_argument("--noise", type=float, default=0.0, help="noise slope k; 0 = no noise")
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--token-ceiling", type=int, default=400_000)
