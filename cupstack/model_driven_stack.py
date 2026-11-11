@@ -34,6 +34,7 @@ from .scripted_stack import PLAN, SETTLE, TARGETS, TOL
 
 MAX_DECISIONS_PER_SUBTASK = 36
 MAX_CONSECUTIVE_FAILURES = 3      # abort a sub-task early instead of burning API calls
+MAX_SAME_OPTION_RUN = 12          # ...or when the same option is chosen this many times in a row
 CONDITIONS = ("coarse", "fixed", "matched", "conf", "conf_corr")
 S_FIXED, S_MATCHED = 0.15, 0.10   # m
 CONF_HI, CONF_LO = 0.9, 0.6       # p_choice thresholds for `conf` policies
@@ -42,10 +43,11 @@ N_AVG = 4
 
 INSTRUCTIONS = (
     "Robot arm cup-stacking. Place the cup in its target slot. Cup readings are noisy when the hand "
-    "is far and accurate when close, so approach in stages. Typical order: approach_pick, "
-    "center_over_cup (if the low hand is >5 mm off the cup), lower_to_grasp, close_gripper, "
-    "transport_to_place, align_* nudges (if the held cup is >4 mm off its slot), lower_to_place, "
-    "release, retreat_and_park. Choose the best next primitive.")
+    "is far (+-15 mm) and accurate when close, so approach in stages: approach_pick at most twice, "
+    "then once the hand is within ~30 mm of the cup, lower_to_grasp; if the lowered hand is >5 mm off "
+    "the cup use center_over_cup, then lower again. Then close_gripper, transport_to_place, align_* "
+    "nudges (if the held cup is >4 mm off its slot), lower_to_place, release, retreat_and_park. "
+    "Choose the best next primitive.")
 
 
 def step_policy(condition: str, p_choice: float | None, option: str):
@@ -80,7 +82,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
 
     for arm, cup in PLAN:
         space.start(SubTask(arm, cup, TARGETS[cup]))
-        done, fails = False, 0
+        done, fails, same, last = False, 0, 0, None
         for step in range(MAX_DECISIONS_PER_SUBTASK):
             state, options = space.observe(), space.options()
             try:
@@ -102,6 +104,8 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             t_sim0 = sim.time
             res = space.execute(chosen, max_step)
             fails = 0 if res.ok else fails + 1
+            same = same + 1 if chosen == last else 1
+            last = chosen
             truth = space._facts(truth=True)
             rec = {
                 "subtask": f"{arm}:{cup}", "step": step, "chosen": chosen,
@@ -129,7 +133,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             if space.subtask_done():
                 done = True
                 break
-            if fails >= MAX_CONSECUTIVE_FAILURES:
+            if fails >= MAX_CONSECUTIVE_FAILURES or same >= MAX_SAME_OPTION_RUN:
                 break
         if budget_hit:
             failed_subtasks.append(f"{arm}:{cup} (budget)")
@@ -168,7 +172,7 @@ def make_client(name: str) -> DecisionClient:
     if name == "heuristic":
         return HeuristicDecisionClient()
     if name == "http":   # hard caps: abort runaway runs
-        return HttpDecisionClient(max_calls=130, max_total_tokens=80_000)
+        return HttpDecisionClient(max_calls=100, max_total_tokens=60_000)
     raise SystemExit(f"unknown client {name}")
 
 

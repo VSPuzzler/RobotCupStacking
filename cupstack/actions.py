@@ -23,6 +23,7 @@ from .scene import ARM_NAMES, HOME_YAW, Q_HOME, WSG_OPEN
 PLACE_CLEARANCE = 0.004       # cup bottom stops this far above its support (m)
 NUDGE = 0.005                 # fine-alignment step (m)
 XY_NEAR = 0.02                # "above the object" tolerance (m)
+LOWER_GATE = 0.04             # observed offset below which lowering toward a cup is offered (m)
 CARRY_LIFT = 0.12             # height gained by lift_12cm (m)
 MOTION_OPTIONS = ("approach_pick", "center_over_cup", "lower_to_grasp",
                   "transport_to_place", "lower_to_place")
@@ -123,7 +124,7 @@ class ActionSpace:
             open_ and not held and hand[2] < Z_SAFE - 0.01 and f["hand_cup_xy"] > 0.002
             and self._reachable([cup[0], cup[1], hand[2]]))
         add("lower_to_grasp", "Lower the open hand straight down toward grasp height around the cup.",
-            open_ and above_cup and hand[2] > Z_GRASP + 0.005)
+            open_ and f["hand_cup_xy"] < LOWER_GATE and hand[2] > Z_GRASP + 0.005)
         add("close_gripper", "Close the gripper on the cup (hand must be at grasp height around it).",
             open_ and above_cup and low)
         add("lift_12cm", "Raise the hand (and any held cup) 12 cm.", f["gstate"] != "closed_empty")

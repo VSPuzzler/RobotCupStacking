@@ -1,0 +1,14 @@
+coarse    s1 success=False dec=76 err_mm={'cup_left': 1.1, 'cup_right': 6.9, 'cup_top': 234.2}
+fixed     s1 success=False dec=93 err_mm={'cup_left': 0.8, 'cup_right': 18.9, 'cup_top': 234.2}
+matched   s1 success=False dec=72 err_mm={'cup_left': 1.4, 'cup_right': 284.3, 'cup_top': 234.2}
+conf      s1 success=False dec=36 err_mm={'cup_left': 124.3, 'cup_right': 284.3, 'cup_top': 234.2}
+conf_corr s1 success=False dec=36 err_mm={'cup_left': 25.7, 'cup_right': 284.3, 'cup_top': 234.2}
+coarse    s2 success=False dec=36 err_mm={'cup_left': 262.2, 'cup_right': 199.6, 'cup_top': 248.2}
+fixed     s2 success=False dec=36 err_mm={'cup_left': 262.2, 'cup_right': 199.6, 'cup_top': 248.2}
+matched   s2 success=False dec=36 err_mm={'cup_left': 262.2, 'cup_right': 199.6, 'cup_top': 248.2}
+conf      s2 success=False dec=36 err_mm={'cup_left': 262.2, 'cup_right': 199.6, 'cup_top': 248.2}
+conf_corr s2 success=False dec=36 err_mm={'cup_left': 262.2, 'cup_right': 199.6, 'cup_top': 248.2}
+coarse    s3 success=False dec=36 err_mm={'cup_left': 288.1, 'cup_right': 194.1, 'cup_top': 250.8}
+fixed     s3 success=False dec=36 err_mm={'cup_left': 288.1, 'cup_right': 194.1, 'cup_top': 250.8}
+token ceiling reached (308721); stopping before job 12
+total api input tokens in results/exp_gpt6luna : 308721
