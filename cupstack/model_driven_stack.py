@@ -104,6 +104,8 @@ def choose_assignment(client, sim, prim, layout, remaining, placed):
                           "slot_mm": [round(layout.targets[c][0] * 1000), round(layout.targets[c][1] * 1000)]}
                       for c in remaining},
              "candidates": [{"id": f"{a}:{c}", "hand_home_to_cup_xy_mm": round(d * 1000)} for a, c, d in cands]}
+    if len(cands) == 1:                    # nothing to decide (and the API needs >= 2 choices): forced
+        return cands[0][0], cands[0][1], None, 1
     options = [Option(f"{a}:{c}", f"{a} arm picks {c}") for a, c, _ in cands]
     d = client.decide(ASSIGN_INSTRUCTIONS, state, options)
     chosen = d.choice if d.choice in {o.id for o in options} else options[0].id
@@ -157,15 +159,20 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             except BudgetExceeded as e:
                 budget_hit = str(e)
                 break
-            except DecisionError:
+            except DecisionError as e:
                 pick = None
+                if verbose:
+                    print(f"  assignment decision error: {e}")
             if pick is None:
                 failed_subtasks.append("assignment")
                 break
             arm, cup, ad, ncand = pick
             assignments.append({"cup": cup, "arm": arm, "default_arm": default_arm[cup], "n_candidates": ncand,
-                                "p_choice": round(ad.p_choice, 4), "api_confidence": ad.confidence,
-                                "latency_s": round(ad.latency_s, 4), "tokens": ad.usage.get("total_tokens")})
+                                "forced": ad is None,
+                                "p_choice": None if ad is None else round(ad.p_choice, 4),
+                                "api_confidence": None if ad is None else ad.confidence,
+                                "latency_s": None if ad is None else round(ad.latency_s, 4),
+                                "tokens": None if ad is None else ad.usage.get("total_tokens")})
             if logf:
                 logf.write(json.dumps({"kind": "assign", **assignments[-1]}) + "\n")
         else:
@@ -264,7 +271,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
     out["disturbances"] = disturbances
     out["assignments"] = assignments
     out["collapsed"] = bool(any(v["error_m"] > 0.05 for v in out["cups"].values()))
-    lat = [r["latency_s"] for r in records if r["latency_s"] is not None] + [a["latency_s"] for a in assignments]
+    lat = [r["latency_s"] for r in records if r["latency_s"] is not None] + [a["latency_s"] for a in assignments if a["latency_s"] is not None]
     if lat:
         out["latency_s"] = {"median": round(statistics.median(lat), 4), "p95": round(_pct(lat, 0.95), 4),
                             "total": round(sum(lat), 3)}

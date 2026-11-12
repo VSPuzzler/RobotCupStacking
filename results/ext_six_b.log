@@ -1,0 +1,8 @@
+coarse    s2 success=True cups_ok=6/6 dec=47 err_mm={'base_l': 6.6, 'base_c': 5.1, 'base_r': 2.2, 'mid_l': 4.9, 'mid_r': 7.4, 'top': 1.8}
+coarse    s3 success=False cups_ok=3/6 dec=85 err_mm={'base_l': 15.0, 'base_c': 25.9, 'base_r': 27.7, 'mid_l': 16.5, 'mid_r': 1.7, 'top': 495.2}
+coarse    s4 success=False cups_ok=2/6 dec=52 err_mm={'base_l': 0.5, 'base_c': 408.5, 'base_r': 4.9, 'mid_l': 248.9, 'mid_r': 240.5, 'top': 563.5}
+coarse    s5 success=False cups_ok=2/6 dec=74 err_mm={'base_l': 1.9, 'base_c': 303.4, 'base_r': 1.2, 'mid_l': 236.3, 'mid_r': 238.1, 'top': 563.6}
+coarse    s6 success=True cups_ok=6/6 dec=60 err_mm={'base_l': 6.1, 'base_c': 13.7, 'base_r': 2.2, 'mid_l': 14.6, 'mid_r': 6.8, 'top': 16.3}
+coarse    s7 success=False cups_ok=3/6 dec=72 err_mm={'base_l': 3.1, 'base_c': 9.0, 'base_r': 0.8, 'mid_l': 203.7, 'mid_r': 236.7, 'top': 558.3}
+coarse    s8 success=False cups_ok=3/6 dec=63 err_mm={'base_l': 10.6, 'base_c': 11.1, 'base_r': 9.3, 'mid_l': 203.2, 'mid_r': 228.1, 'top': 559.4}
+total api input tokens in results/ext_six : 251942

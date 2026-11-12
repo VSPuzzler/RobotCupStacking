@@ -84,3 +84,16 @@ def test_camera_renders_a_decodable_png_if_egl_available():
     from PIL import Image
     im = Image.open(io.BytesIO(png))
     assert im.size == (320, 240) and np.asarray(im).std() > 5          # not a blank frame
+
+
+def test_single_feasible_candidate_is_forced_without_calling_the_api(sim_prim):
+    """The Decisions API rejects questions with < 2 choices, so a lone candidate must not be sent."""
+    from cupstack.model_driven_stack import choose_assignment
+    sim, prim = sim_prim
+
+    class Boom(HeuristicDecisionClient):
+        def decide(self, *a, **k):
+            raise AssertionError("API must not be called for a single candidate")
+
+    arm, cup, d, n = choose_assignment(Boom(), sim, prim, PYRAMID3, ["cup_top"], ["cup_left", "cup_right"])
+    assert cup == "cup_top" and d is None and n == 1

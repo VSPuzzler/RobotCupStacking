@@ -70,15 +70,18 @@ def section_assign():
     if not runs:
         return ""
     md, _ = _pair(runs, "model chooses arm+cup", "fixed assignment")
-    asg = [a for r in runs for a in r["assignments"]]
+    allasg = [a for r in runs for a in r["assignments"]]
+    asg = [a for a in allasg if not a.get("forced")]            # real choices among >= 2 feasible options
+    forced = len(allasg) - len(asg)
     same_arm = sum(a["arm"] == a["default_arm"] for a in asg)
     first = [r["assignments"][0] for r in runs if r["assignments"]]
-    lat = sorted(a["latency_s"] for a in asg)
-    extra = (f"\nAssignment decisions: {len(asg)}. Chose the default arm for the cup: {same_arm}/{len(asg)} = {same_arm / max(len(asg), 1):.0%}; "
-             f"median p_choice {statistics.median(a['p_choice'] for a in asg):.2f}; "
-             f"median candidates offered {statistics.median(a['n_candidates'] for a in asg):.0f}; "
+    lat = sorted(a["latency_s"] for a in asg) or [float("nan")]
+    extra = (f"\nAssignment steps: {len(allasg)} ({forced} forced because only one arm could reach, no API call; {len(asg)} real choices). "
+             f"Among real choices: chose the default arm for the cup {same_arm}/{max(len(asg), 1)} = {same_arm / max(len(asg), 1):.0%}; "
+             f"median p_choice {statistics.median(a['p_choice'] for a in asg) if asg else float('nan'):.2f}; "
+             f"median candidates offered {statistics.median(a['n_candidates'] for a in asg) if asg else float('nan'):.0f}; "
              f"call latency median {lat[len(lat) // 2]:.3f} s. "
-             f"First cup picked was not the default first cup in {sum(a['cup'] != 'cup_left' for a in first)}/{len(first)} runs (order is free).\n")
+             f"Order is free: first cup picked was not the default first cup in {sum(a['cup'] != 'cup_left' for a in first)}/{len(first)} runs.\n")
     return "## Model-selected arm assignment\n\n" + md + extra
 
 

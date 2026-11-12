@@ -1,0 +1,2 @@
+coarse    s5 success=False cups_ok=0/3 dec=36 err_mm={'cup_left': 312.2, 'cup_right': 124.7, 'cup_top': 330.3}
+total api input tokens in results/ext_assign : 17628

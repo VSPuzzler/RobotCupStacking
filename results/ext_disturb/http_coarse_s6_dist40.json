@@ -1,0 +1,109 @@
+{
+ "client": "http",
+ "condition": "coarse",
+ "seed": 6,
+ "noise": 0.03,
+ "image": false,
+ "layout": "pyramid3",
+ "disturb": 0.04,
+ "assign": false,
+ "starts": {
+  "cup_left": [
+   0.4076,
+   -0.3051
+  ],
+  "cup_right": [
+   0.3738,
+   0.2599
+  ],
+  "cup_top": [
+   0.5582,
+   -0.1841
+  ]
+ },
+ "sim_time_s": 37.39,
+ "wall_time_s": 59.1,
+ "cups": {
+  "cup_left": {
+   "pos": [
+    0.3508,
+    -0.0438,
+    0.045
+   ],
+   "error_m": 0.0063
+  },
+  "cup_right": {
+   "pos": [
+    0.3493,
+    0.0511,
+    0.045
+   ],
+   "error_m": 0.0013
+  },
+  "cup_top": {
+   "pos": [
+    0.3505,
+    -0.0004,
+    0.135
+   ],
+   "error_m": 0.0006
+  }
+ },
+ "n_decisions": 27,
+ "invalid_decisions": 0,
+ "failed_subtasks": [],
+ "success": true,
+ "n_cups_ok": 3,
+ "n_cups": 3,
+ "disturbances": [
+  {
+   "cup": "cup_left",
+   "from": [
+    0.4076,
+    -0.3051
+   ],
+   "to": [
+    0.3862,
+    -0.2713
+   ],
+   "mag_m": 0.04
+  },
+  {
+   "cup": "cup_right",
+   "from": [
+    0.3738,
+    0.2599
+   ],
+   "to": [
+    0.3628,
+    0.2214
+   ],
+   "mag_m": 0.04
+  },
+  {
+   "cup": "cup_top",
+   "from": [
+    0.5582,
+    -0.1841
+   ],
+   "to": [
+    0.5931,
+    -0.1645
+   ],
+   "mag_m": 0.04
+  }
+ ],
+ "assignments": [],
+ "collapsed": false,
+ "latency_s": {
+  "median": 0.3108,
+  "p95": 0.6609,
+  "total": 8.96
+ },
+ "api_tokens": {
+  "calls": 27,
+  "input": 12959,
+  "output": 0
+ },
+ "primitive_failures": 0
+}

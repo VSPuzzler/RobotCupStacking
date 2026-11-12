@@ -1,0 +1,13 @@
+coarse    s5 success=True cups_ok=3/3 dec=35 err_mm={'cup_left': 2.3, 'cup_right': 6.4, 'cup_top': 0.6}
+coarse    s6 success=True cups_ok=3/3 dec=27 err_mm={'cup_left': 6.3, 'cup_right': 1.3, 'cup_top': 0.6}
+coarse    s7 success=True cups_ok=3/3 dec=49 err_mm={'cup_left': 6.5, 'cup_right': 2.7, 'cup_top': 0.3}
+coarse    s8 success=False cups_ok=0/3 dec=36 err_mm={'cup_left': 278.5, 'cup_right': 276.5, 'cup_top': 310.5}
+coarse    s9 success=True cups_ok=3/3 dec=31 err_mm={'cup_left': 7.8, 'cup_right': 4.8, 'cup_top': 2.8}
+coarse    s10 success=False cups_ok=1/3 dec=45 err_mm={'cup_left': 2.1, 'cup_right': 135.3, 'cup_top': 231.6}
+coarse    s11 success=True cups_ok=3/3 dec=53 err_mm={'cup_left': 2.2, 'cup_right': 1.1, 'cup_top': 1.3}
+coarse    s12 success=True cups_ok=3/3 dec=31 err_mm={'cup_left': 6.3, 'cup_right': 3.0, 'cup_top': 1.6}
+coarse    s13 success=False cups_ok=2/3 dec=64 err_mm={'cup_left': 5.5, 'cup_right': 8.8, 'cup_top': 30.9}
+coarse    s14 success=False cups_ok=0/3 dec=36 err_mm={'cup_left': 231.8, 'cup_right': 211.8, 'cup_top': 256.5}
+coarse    s15 success=True cups_ok=3/3 dec=28 err_mm={'cup_left': 2.6, 'cup_right': 1.5, 'cup_top': 1.0}
+coarse    s16 success=True cups_ok=3/3 dec=36 err_mm={'cup_left': 1.5, 'cup_right': 3.2, 'cup_top': 3.6}
+total api input tokens in results/ext_disturb : 228227

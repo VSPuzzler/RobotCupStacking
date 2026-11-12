@@ -1,0 +1,2 @@
+coarse    s1 success=True cups_ok=6/6 dec=63 err_mm={'base_l': 1.1, 'base_c': 6.8, 'base_r': 2.7, 'mid_l': 12.3, 'mid_r': 3.0, 'top': 10.3}
+total api input tokens in results/ext_six : 30522
