@@ -5,7 +5,7 @@
 Complete system + experiments (real `gpt-6-luna` Decisions API; 25 paired layouts × 5 step policies = 125 real-model runs, plus open-loop and rule-based baselines).
 Headline: closed loop with the real model beats open-loop scripting (56% vs 8% success, paired p = 0.0005); the model's confidence is informative about physical success
 (success 64% → 79% → 95% across `p_choice` bins, AUROC 0.64); **confidence-aware step scaling shows no measurable reliability gain over simpler policies** (no pairwise difference significant at n = 25);
-latency is not a bottleneck (0.30 s median). The π₀.₅ comparison could not be run here (no GPU, OpenPI blocked) — details in the report.
+latency is not a bottleneck (0.30 s median). Extensions (small paired studies, see report §4): images add ~19% tokens and ~45 ms per call with no detectable accuracy change; the loop recovered 87% of shifted cups; model-chosen arm assignment matched the fixed one; the six-cup pyramid succeeded 3/8 (same as the rule-based baseline). The π₀.₅ comparison could not be run here (no GPU, OpenPI blocked) — details in the report.
 *Numbers in the Update 1/2 sections below predate the grasp-height/speed fix (cups swung in the grasp) and are kept as history.*
 
 ## Status: Progress Update 2 (Nov 13) — model-driven closed loop

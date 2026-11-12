@@ -2,6 +2,8 @@
 
 Vineet Saravanan, Akshar Cowlagi, Ishaan Vohra · 6.4210 Robotic Manipulation
 
+**Scope.** Main study (125 real-model runs) plus four extensions (multimodal input, disturbance recovery, model-selected arm assignment, six-cup pyramid). The π₀.₅ comparison could not be run in this environment (see §5).
+
 **Bottom line.** A real language-model decision API (`gpt-6-luna`, OpenAI Decisions API) can choose manipulation primitives
 for a two-arm Drake cup-stacking task under perception noise, and that closed loop is far more reliable than open-loop scripting
 (56% vs 8% success, paired p = 0.0005). The model's confidence scores carry real but modest information about whether a
@@ -80,26 +82,44 @@ counted as failure; excluding those runs gives coarse 67%, conf_corr 74%, conf 5
 **A physical modelling issue mattered more than any policy choice.** Early random-layout failures traced to the held cup swinging about the finger pinch axis (tilts of 20–90°). Grasping at cup-centre height
 and moving slower brought first-cup errors to 1.6–3 mm on four layouts. The Update 1/2 numbers in the README predate this fix.
 
-## 4. Baseline comparison and the π₀.₅ question
+## 4. Extensions (all from the proposal except π₀.₅)
+Small paired studies on the real model (coarse policy, noise k = 0.03); each compares against the existing text-only coarse runs on the same layouts and noise draws. Tables: `results/extensions.md`.
+
+**Multimodal input (text-only vs text + rendered image).** A fixed 320×240 RGB camera (Drake `RenderEngineVtk`; needs EGL: `apt install libegl1 libgl1-mesa-dri`) is attached to every decision as an `input_image`.
+12 paired layouts: success **7/12 (58%) with image vs 5/12 (42%) text-only**, paired p = 0.69 — no detectable difference. Cost: **+91 input tokens per call** (572 vs 481, +19%) and **+45 ms per call**
+(median 0.338 vs 0.293 s, p95 0.63 vs 0.54 s; image rendering time on our side not included). The image is a ground-truth view and the model can only pick from discrete options, so it cannot turn pixels into coordinates.
+
+**Disturbance recovery.** After the first approach to each cup, that (ungrasped) cup is shifted 4 cm once (3 shifts per run, 31 total). Success **8/12 (67%) disturbed vs 5/12 (42%) undisturbed**, p = 0.375, and **27 of 31 shifted-cup sub-tasks (87%) still completed**.
+So recovery is robust; the higher disturbed success rate is not significant and should not be read as a benefit (shifts also moved some cups to easier spots).
+
+**Model-selected arm assignment.** Before each sub-task the model chooses which arm picks which cup, among feasible (reachable, dependency-ready) pairs. 12 paired layouts: **5/12 vs 5/12** for fixed assignment (no seed differs, p = 1.0).
+Of 29 assignment steps, 17 were forced (only one arm could reach, so nothing to decide — and the Decisions API needs ≥ 2 choices) and 12 were real choices; in all 12 the model picked the nearest feasible arm (median p = 1.0), and in 4/12 runs it started with a different cup than the default order.
+Because reach decides most assignments, this task tests the capability only weakly; it would need cups reachable by both arms. (A first batch of 12 runs was invalid because of a bug with single-candidate steps and is archived in `results/archive/ext_assign_v1_bug/`.)
+
+**Six-cup (3-2-1) pyramid.** 8 randomized layouts: full success **3/8 (38%, Wilson 14–69%)**, mean **3.9 of 6 cups** within 2 cm; ~65 decisions and ~31k input tokens per run. The scripted routine with exact poses builds it (all errors ≤ 8 mm), so it is physically feasible; the rule-based closed loop under the same noise also reaches **3/8 (3.2 of 6 cups)**.
+The 5 failures stopped at the third base cup (2), the first middle-row cup (2) or the top cup (1); none involved a cup flung away.
+
+## 5. Baseline comparison and the π₀.₅ question
 * **Done:** open-loop scripted, rule-based closed loop, and the LLM decision loop, on identical seeds/noise with paired tests (above); plus the fixed-step vs confidence-aware vs observation-matched comparison the proposal centres on.
 * **Not done: π₀.₅ (OpenPI).** The proposal made this conditional on feasibility; it is not feasible in this environment and no numbers were fabricated. Checked: no GPU (4 CPU cores, 15 GB RAM); the OpenPI code is only on GitHub, which is blocked here
   (PyPI `openpi` is a reserved placeholder; Hugging Face is unreachable); the public checkpoint bucket (`gs://openpi-assets`, e.g. `pi05_libero`) *is* reachable. A π₀.₅ run would also use a LIBERO-style single-arm benchmark, not this task,
   so it could not be a controlled comparison. To do it: a GPU machine with OpenPI, the `pi05_libero` checkpoint and LIBERO; report success + latency there next to this system's numbers, as the proposal specifies.
 
-## 5. Limitations
+## 6. Limitations
 * n = 25 per condition: adequate to see large effects (closed vs open loop, the confidence–success relation), underpowered for the subtle step-policy question.
 * Confidence thresholds were tuned on one pilot run (seed 2, excluded from evaluation); other thresholds/prompts might behave differently. Prompt and options were also tuned on a handful of earlier runs.
 * Perception noise is a synthetic assumption; the hand pose is exact; sub-task termination uses ground truth (oracle), not a perception-based check; top-cup targets are nominal slot positions, not observed base-cup positions.
 * The rule-based baseline has constant fake confidence, so it cannot test confidence-aware conditions.
 * Simulator artifacts (hydroelastic ejections in 14% of real-model runs); cups are solid cylinders (no nesting); the pyramid is geometrically fragile (2 cm support strips).
 * The model and simulator are deterministic per seed; the 25 seeds are the independent samples, not repeated runs of one seed.
-* Multimodal input, disturbance recovery, model-selected arm assignment and the six-cup pyramid were not attempted.
+* Extension studies are small (12 paired layouts; 8 for six cups), use one setting each (4 cm shift; one camera pose; coarse policy) and are not powered to detect modest effects; the image is a ground-truth view; arm assignment is mostly determined by reach.
 
-## 6. Spend
-≈ 3.05 M input tokens and 0 output tokens in total across all real-model runs: 2.66 M for the 125-run experiment, 0.31 M for an earlier batch that failed because of a design bug
-(archived in `results/archive/v1_gpt6luna_flawed/`), 39 k threshold-tuning pilot, 37 k earlier nominal-start runs (+ one unlogged run). Dollar cost depends on the account's per-token price (not visible here).
+## 7. Spend
+≈ 4.1 M input tokens and 0 output tokens in total across all real-model runs: 2.66 M for the 125-run main experiment; 0.93 M for the extension studies (image 221 k, disturbance 228 k, assignment 232 k, six-cup 252 k);
+0.31 M for an earlier batch that failed because of a design bug (archived in `results/archive/v1_gpt6luna_flawed/`) and 0.11 M for an assignment batch invalidated by a bug (`results/archive/ext_assign_v1_bug/`);
+39 k threshold-tuning pilot; 37 k earlier nominal-start runs (+ one unlogged run). About 10% went to the two buggy batches. Dollar cost depends on the account's per-token price (not visible here).
 
-## 7. Reproduce
+## 8. Reproduce
 ```
 pip install -r requirements.txt
 python -m pytest -q                                                     # ~2 min
@@ -107,4 +127,6 @@ python -m cupstack.scripted_stack --seed 1 --noise 0.03                 # open-l
 python -m cupstack.experiments --client heuristic --conditions coarse fixed matched --seeds 1 3 4 $(seq 5 26) --noise 0.03 --out results/exp_heuristic
 DECISIONS_API_KEY=... python -m cupstack.experiments --client http --conditions coarse fixed matched conf conf_corr --seeds 1 3 4 $(seq 5 26) --noise 0.03 --out results/exp_gpt6luna --token-ceiling 3000000
 python -m cupstack.analysis --dirs results/exp_gpt6luna:gpt-6-luna results/exp_heuristic:rule-based --scripted results/exp_scripted
+# extensions (add --image / --disturb 0.04 / --assign / --layout pyramid6 to the experiments command; then:)
+python -m cupstack.ext_analysis
 ```

@@ -34,3 +34,5 @@ Assignment steps: 29 (17 forced because only one arm could reach, no API call; 1
 ## Six-cup (3-2-1) pyramid
 
 Real model, noise k = 0.03, coarse policy, 8 layouts (seeds [1, 2, 3, 4, 5, 6, 7, 8]): full success 3/8 = 38% (Wilson [14%, 69%]); cups within 2 cm: mean 3.9/6 (distribution [2, 2, 3, 3, 3, 6, 6, 6]); decisions/run 64.5; input tokens/run 31493; latency median 0.326 s.
+
+Rule-based closed loop, same layouts and noise (8 runs): success 3/8; cups ok mean 3.2/6.
