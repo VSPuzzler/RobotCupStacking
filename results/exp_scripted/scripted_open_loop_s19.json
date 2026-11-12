@@ -1,0 +1,77 @@
+{
+  "client": "scripted_open_loop",
+  "condition": "open_loop",
+  "seed": 19,
+  "noise": 0.03,
+  "starts": {
+    "cup_left": [
+      0.3091,
+      -0.2634
+    ],
+    "cup_right": [
+      0.4891,
+      0.2865
+    ],
+    "cup_top": [
+      0.4222,
+      -0.1903
+    ]
+  },
+  "sim_time_s": 4.8,
+  "wall_time_s": 4.347733736038208,
+  "cups": {
+    "cup_left": {
+      "pos": [
+        0.3091,
+        -0.2634,
+        0.045
+      ],
+      "error_m": 0.2173
+    },
+    "cup_right": {
+      "pos": [
+        0.4891,
+        0.2865,
+        0.045
+      ],
+      "error_m": 0.2744
+    },
+    "cup_top": {
+      "pos": [
+        0.4222,
+        -0.1903,
+        0.045
+      ],
+      "error_m": 0.2225
+    }
+  },
+  "success": false,
+  "collapsed": true,
+  "n_decisions": 0,
+  "primitive_log": [
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.25,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.34999999999999987,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.19999999999999996,
+      "info": ""
+    },
+    {
+      "name": "lower_273mm",
+      "ok": false,
+      "sim_time": 0.0,
+      "info": "IK infeasible along path"
+    }
+  ]
+}

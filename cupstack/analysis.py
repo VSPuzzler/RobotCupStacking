@@ -174,6 +174,21 @@ def auroc_ci(runs, key, n_boot=1000, seed=0):
     return (float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))) if vals else (None, None)
 
 
+def sensitivity_table(runs, order):
+    """Success among runs where no cup was ejected (> 1 m from its slot): a simulator artifact."""
+    by = defaultdict(list)
+    for r in runs:
+        by[r["condition"]].append(r)
+    h = "| condition | all runs | runs with an ejected cup | success excluding ejected runs |\n|---|---|---|---|\n"
+    for c in order:
+        if c in by:
+            rs = by[c]
+            keep = [r for r in rs if not any(e["error_m"] > 1.0 for e in r["cups"].values())]
+            k = sum(r["success"] for r in keep)
+            h += f"| {c} | {sum(r['success'] for r in rs)}/{len(rs)} | {len(rs) - len(keep)} | {k}/{len(keep)} = {k / max(len(keep), 1):.0%} |\n"
+    return h
+
+
 def success_ci_table(rows, order):
     h = "| condition | success | 95% Wilson CI |\n|---|---|---|\n"
     for c in order:
@@ -267,6 +282,8 @@ def main():
         groups[label] = rows
         md.append(f"## {label}  ({len(runs)} closed-loop runs from `{d}`)\n\n" + table(rows, order))
         md.append("\n### Success with 95% Wilson intervals\n\n" + success_ci_table(rows, order))
+        md.append("\n### Sensitivity: excluding runs with an ejected cup (simulator artifact)\n\n"
+                  + sensitivity_table(runs, order))
         md.append("\n### Paired comparisons (same seed = same layout and noise draw)\n\n"
                   + paired_table(runs + scripted, [c for c in order if c in rows]))
         cal = calibration(runs)

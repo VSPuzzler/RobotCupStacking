@@ -1,0 +1,161 @@
+{
+  "client": "scripted_open_loop",
+  "condition": "open_loop",
+  "seed": 12,
+  "noise": 0.03,
+  "starts": {
+    "cup_left": [
+      0.4341,
+      -0.3416
+    ],
+    "cup_right": [
+      0.4793,
+      0.3373
+    ],
+    "cup_top": [
+      0.4204,
+      -0.195
+    ]
+  },
+  "sim_time_s": 18.420000000000005,
+  "wall_time_s": 17.966620206832886,
+  "cups": {
+    "cup_left": {
+      "pos": [
+        0.35,
+        -0.0572,
+        0.045
+      ],
+      "error_m": 0.0072
+    },
+    "cup_right": {
+      "pos": [
+        1.3351,
+        0.3764,
+        -14.1685
+      ],
+      "error_m": 14.2514
+    },
+    "cup_top": {
+      "pos": [
+        0.4204,
+        -0.195,
+        0.045
+      ],
+      "error_m": 0.226
+    }
+  },
+  "success": false,
+  "collapsed": true,
+  "n_decisions": 0,
+  "primitive_log": [
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.25,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 1.1,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.19999999999999973,
+      "info": ""
+    },
+    {
+      "name": "lower_273mm",
+      "ok": true,
+      "sim_time": 1.38,
+      "info": ""
+    },
+    {
+      "name": "grasp",
+      "ok": true,
+      "sim_time": 1.0,
+      "info": "finger width 75.0 mm"
+    },
+    {
+      "name": "lift_120mm",
+      "ok": true,
+      "sim_time": 0.6800000000000006,
+      "info": ""
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.8600000000000003,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 1.2800000000000002,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.7500000000000009,
+      "info": ""
+    },
+    {
+      "name": "lower_116mm",
+      "ok": true,
+      "sim_time": 0.5600000000000005,
+      "info": ""
+    },
+    {
+      "name": "release",
+      "ok": true,
+      "sim_time": 0.8000000000000007,
+      "info": ""
+    },
+    {
+      "name": "lift_150mm",
+      "ok": true,
+      "sim_time": 0.7200000000000006,
+      "info": ""
+    },
+    {
+      "name": "park",
+      "ok": true,
+      "sim_time": 1.0199999999999996,
+      "info": ""
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.25,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 1.0500000000000007,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.20000000000000107,
+      "info": ""
+    },
+    {
+      "name": "lower_273mm",
+      "ok": true,
+      "sim_time": 1.3200000000000003,
+      "info": ""
+    },
+    {
+      "name": "grasp",
+      "ok": false,
+      "sim_time": 1.0,
+      "info": "finger width 0.0 mm"
+    }
+  ]
+}

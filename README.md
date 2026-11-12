@@ -2,9 +2,10 @@
 6.4210 Robotic Manipulation final project — Vineet Saravanan, Akshar Cowlagi, Ishaan Vohra
 
 ## Final status — see [`docs/REPORT.md`](docs/REPORT.md) and `results/summary.md`
-Complete system + pilot-scale experiments (real `gpt-6-luna` Decisions API; fixed-step vs confidence-aware vs open-loop vs rule-based
-baselines; calibration; latency). Headline: the loop works and beats open loop under noise, but with n=3 per condition there is
-**no reliable benefit from confidence-scaled stepping** (coarse 3/3, conf 2/3, matched 1/3, fixed 1/3, conf+averaging 0/3); π₀.₅ comparison could not be run here (no GPU, OpenPI blocked) — details in the report.
+Complete system + experiments (real `gpt-6-luna` Decisions API; 25 paired layouts × 5 step policies = 125 real-model runs, plus open-loop and rule-based baselines).
+Headline: closed loop with the real model beats open-loop scripting (56% vs 8% success, paired p = 0.0005); the model's confidence is informative about physical success
+(success 64% → 79% → 95% across `p_choice` bins, AUROC 0.64); **confidence-aware step scaling shows no measurable reliability gain over simpler policies** (no pairwise difference significant at n = 25);
+latency is not a bottleneck (0.30 s median). The π₀.₅ comparison could not be run here (no GPU, OpenPI blocked) — details in the report.
 *Numbers in the Update 1/2 sections below predate the grasp-height/speed fix (cups swung in the grasp) and are kept as history.*
 
 ## Status: Progress Update 2 (Nov 13) — model-driven closed loop
