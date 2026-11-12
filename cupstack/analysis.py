@@ -5,6 +5,7 @@
 """
 import argparse
 import json
+import math
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -112,6 +113,77 @@ def calibration(runs):
     return out
 
 
+# ---- statistics (no scipy) ------------------------------------------------------------------
+def wilson(k, n, z=1.96):
+    """95% Wilson score interval for a binomial proportion."""
+    if n == 0:
+        return (float("nan"), float("nan"))
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def mcnemar_exact(b, c):
+    """Two-sided exact McNemar p-value from discordant counts (b: A-only successes, c: B-only)."""
+    n = b + c
+    if n == 0:
+        return 1.0
+    k = min(b, c)
+    p = 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, p)
+
+
+def paired_table(runs, conds):
+    """Pairwise paired comparisons of success across seeds (same seed = same layout + noise draw)."""
+    succ = defaultdict(dict)
+    for r in runs:
+        succ[r["condition"]][r["seed"]] = bool(r["success"])
+    out = "| A vs B | seeds | A only | B only | exact McNemar p | decisions A / B (mean) |\n|---|---|---|---|---|---|\n"
+    dec = defaultdict(dict)
+    for r in runs:
+        dec[r["condition"]][r["seed"]] = r["n_decisions"]
+    for i, x in enumerate(conds):
+        for y in conds[i + 1:]:
+            if x not in succ or y not in succ:
+                continue
+            seeds = sorted(set(succ[x]) & set(succ[y]))
+            b = sum(succ[x][s] and not succ[y][s] for s in seeds)
+            c = sum(succ[y][s] and not succ[x][s] for s in seeds)
+            da = statistics.mean(dec[x][s] for s in seeds)
+            db = statistics.mean(dec[y][s] for s in seeds)
+            out += f"| {x} vs {y} | {len(seeds)} | {b} | {c} | {mcnemar_exact(b, c):.3f} | {da:.1f} / {db:.1f} |\n"
+    return out
+
+
+def auroc_ci(runs, key, n_boot=1000, seed=0):
+    """Cluster bootstrap (resample whole runs) 95% CI for critical-decision AUROC."""
+    rng = np.random.default_rng(seed)
+    per_run = []
+    for r in runs:
+        pts = [(d[key], decision_outcome(d)) for d in r["decisions"]
+               if d.get(key) is not None and d["chosen"] in CRITICAL and decision_outcome(d) is not None]
+        per_run.append(pts)
+    vals = []
+    for _ in range(n_boot):
+        pts = [p for i in rng.integers(0, len(per_run), len(per_run)) for p in per_run[i]]
+        v = auroc([s for s, _ in pts], [y for _, y in pts])
+        if v is not None:
+            vals.append(v)
+    return (float(np.quantile(vals, 0.025)), float(np.quantile(vals, 0.975))) if vals else (None, None)
+
+
+def success_ci_table(rows, order):
+    h = "| condition | success | 95% Wilson CI |\n|---|---|---|\n"
+    for c in order:
+        if c in rows:
+            k, n = rows[c]["success"], rows[c]["n"]
+            lo, hi = wilson(k, n)
+            h += f"| {c} | {k}/{n} = {k / n:.0%} | [{lo:.0%}, {hi:.0%}] |\n"
+    return h
+
+
 def fmt(v, nd=1):
     return "–" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
 
@@ -138,8 +210,12 @@ def make_figures(groups, figdir):
     for label, rows in groups.items():
         cs = [c for c in order if c in rows]
         fig, ax = plt.subplots(1, 3, figsize=(12, 3.2))
-        ax[0].bar(cs, [rows[c]["success"] / rows[c]["n"] for c in cs], color="#4c78a8")
-        ax[0].set_ylim(0, 1.05); ax[0].set_title("Success rate")
+        ps = [rows[c]["success"] / rows[c]["n"] for c in cs]
+        cis = [wilson(rows[c]["success"], rows[c]["n"]) for c in cs]
+        ax[0].bar(cs, ps, color="#4c78a8",
+                  yerr=[[p - lo for p, (lo, _) in zip(ps, cis)], [hi - p for p, (_, hi) in zip(ps, cis)]],
+                  capsize=3, ecolor="#333")
+        ax[0].set_ylim(0, 1.05); ax[0].set_title("Success rate (95% Wilson CI)")
         ax[1].bar(cs, [rows[c]["top_err_mm"] for c in cs], color="#f58518")
         ax[1].set_title("Top-cup placement error (mm)")
         ax[2].bar(cs, [rows[c]["decisions"] for c in cs], color="#54a24b")
@@ -149,6 +225,29 @@ def make_figures(groups, figdir):
         fig.suptitle(label); fig.tight_layout()
         fig.savefig(Path(figdir) / f"conditions_{label.replace(' ', '_')}.png", dpi=130)
         plt.close(fig)
+
+
+def make_calibration_figure(cal, figdir, label):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    Path(figdir).mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
+    for a_, key, title in zip(ax, ("p_choice", "api_confidence"), ("chosen-option probability", "API confidence score")):
+        bins = [b for b in cal[key]["bins"] if b["n"]]
+        xs = [b["mean_conf"] for b in bins]
+        ys = [b["success_rate"] for b in bins]
+        cis = [wilson(round(b["success_rate"] * b["n"]), b["n"]) for b in bins]
+        a_.errorbar(xs, ys, yerr=[[y - lo for y, (lo, _) in zip(ys, cis)], [hi - y for y, (_, hi) in zip(ys, cis)]],
+                    fmt="o-", color="#4c78a8", capsize=3)
+        a_.plot([0, 1], [0, 1], "--", color="#999", label="perfect calibration")
+        for x, y, b in zip(xs, ys, bins):
+            a_.annotate(f"n={b['n']}", (x, y), textcoords="offset points", xytext=(6, -12), fontsize=8)
+        a_.set_xlim(0, 1); a_.set_ylim(0, 1.05); a_.set_xlabel(title)
+    ax[0].set_ylabel("physical success of critical decision"); ax[0].legend(fontsize=8)
+    fig.suptitle(f"Reliability ({label}; grasp / lower-onto-slot / release decisions)"); fig.tight_layout()
+    fig.savefig(Path(figdir) / f"calibration_{label.replace(' ', '_')}.png", dpi=130)
+    plt.close(fig)
 
 
 def main():
@@ -167,8 +266,15 @@ def main():
         rows = per_condition(runs + scripted)
         groups[label] = rows
         md.append(f"## {label}  ({len(runs)} closed-loop runs from `{d}`)\n\n" + table(rows, order))
+        md.append("\n### Success with 95% Wilson intervals\n\n" + success_ci_table(rows, order))
+        md.append("\n### Paired comparisons (same seed = same layout and noise draw)\n\n"
+                  + paired_table(runs + scripted, [c for c in order if c in rows]))
         cal = calibration(runs)
         if cal["n_decisions"]:
+            for k in ("p_choice", "api_confidence"):
+                lo, hi = auroc_ci(runs, k)
+                cal[k]["critical_auroc_ci95"] = [lo, hi]
+            make_calibration_figure(cal, a.fig, label)
             md.append(f"\n### Calibration ({cal['n_decisions']} decisions)\n\n```json\n"
                       + json.dumps(cal, indent=1) + "\n```\n")
     make_figures(groups, a.fig)

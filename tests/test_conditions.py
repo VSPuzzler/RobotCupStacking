@@ -44,3 +44,13 @@ def test_random_starts_are_deterministic_separated_and_seed0_is_nominal():
     assert a == b and sample_starts(4) != a
     pts = list(a.values())
     assert all(np.linalg.norm(np.subtract(p, q)) > 0.13 for i, p in enumerate(pts) for q in pts[i + 1:])
+
+
+def test_wilson_interval_and_exact_mcnemar():
+    from cupstack.analysis import mcnemar_exact, wilson
+    lo, hi = wilson(3, 3)
+    assert lo == pytest.approx(0.438, abs=0.005) and hi == pytest.approx(1.0, abs=1e-9)
+    lo, hi = wilson(18, 25)
+    assert lo < 18 / 25 < hi
+    assert mcnemar_exact(8, 1) == pytest.approx(20 / 512)
+    assert mcnemar_exact(0, 0) == 1.0 and mcnemar_exact(5, 5) == 1.0
