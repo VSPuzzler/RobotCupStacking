@@ -22,15 +22,18 @@ import time
 
 import numpy as np
 
-from .actions import MOTION_OPTIONS, ActionSpace, SubTask
+from .actions import CARRY_LIFT, MOTION_OPTIONS, PLACE_CLEARANCE, ActionSpace, SubTask
+from .decisions import Option
+from .ik import top_down_pose
 from .decisions import (
     BudgetExceeded, DecisionClient, DecisionError, HeuristicDecisionClient, HttpDecisionClient,
 )
 from .executor import DualArmSim
 from .perception import PerceptionNoise
-from .primitives import Primitives
-from .scenarios import sample_starts
-from .scripted_stack import PLAN, SETTLE, TARGETS, TOL
+from .primitives import GRASP_DZ, Z_GRASP, Z_SAFE, Primitives
+from .layouts import get_layout
+from .scripted_stack import SETTLE, TOL
+from .scene import ARM_NAMES, Q_HOME
 
 MAX_DECISIONS_PER_SUBTASK = 36
 MAX_CONSECUTIVE_FAILURES = 3      # abort a sub-task early instead of burning API calls
@@ -66,11 +69,75 @@ def _pct(xs, q):
     return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else float("nan")
 
 
+ASSIGN_INSTRUCTIONS = (
+    "Two robot arms build a cup pyramid one cup at a time. Choose which arm picks which cup next. Only cups whose "
+    "supporting cups are already placed are offered, and only arms that can reach. Prefer the arm closest to the cup.")
+
+
+def assignment_candidates(sim, prim, layout, remaining, placed):
+    """Feasible (arm, cup) pairs: prerequisites placed and the arm can reach pick, grasp and place poses."""
+    ik, cands = prim.ik, []
+    for cup in remaining:
+        if not all(d in placed for d in layout.deps[cup]):
+            continue
+        cx, cy, _ = sim.cup_pose(cup).translation()
+        tx, ty, tz = layout.targets[cup]
+        place_pre = tz + GRASP_DZ + PLACE_CLEARANCE + CARRY_LIFT
+        for arm in ARM_NAMES:
+            other = ARM_NAMES[1 - ARM_NAMES.index(arm)]
+            from .scene import HOME_YAW
+            ok = all(ik.solve(arm, top_down_pose([x, y, z], HOME_YAW[arm]), Q_HOME[arm], Q_HOME[other]) is not None
+                     for x, y, z in ((cx, cy, Z_SAFE), (cx, cy, Z_GRASP), (tx, ty, place_pre)))
+            if ok:
+                home = ik.fk(arm, Q_HOME[arm]).translation()
+                cands.append((arm, cup, float(np.linalg.norm(home[:2] - np.array([cx, cy])))))
+    return cands
+
+
+def choose_assignment(client, sim, prim, layout, remaining, placed):
+    """One decision: which (arm, cup) next. Returns (arm, cup, Decision|None, n_candidates)."""
+    cands = assignment_candidates(sim, prim, layout, remaining, placed)
+    if not cands:
+        return None
+    state = {"task": "assign", "placed": list(placed), "remaining": list(remaining),
+             "cups": {c: {"xy_mm": [round(float(v) * 1000) for v in sim.cup_pose(c).translation()[:2]],
+                          "slot_mm": [round(layout.targets[c][0] * 1000), round(layout.targets[c][1] * 1000)]}
+                      for c in remaining},
+             "candidates": [{"id": f"{a}:{c}", "hand_home_to_cup_xy_mm": round(d * 1000)} for a, c, d in cands]}
+    options = [Option(f"{a}:{c}", f"{a} arm picks {c}") for a, c, _ in cands]
+    d = client.decide(ASSIGN_INSTRUCTIONS, state, options)
+    chosen = d.choice if d.choice in {o.id for o in options} else options[0].id
+    arm, cup = chosen.split(":")
+    return arm, cup, d, len(cands)
+
+
+def pick_disturbance(sim, prim, layout, arm, cup, mag, rng):
+    """New (x, y) for an ungrasped cup, `mag` m from where it is: reachable, clear of other cups and the pyramid."""
+    from .scene import HOME_YAW
+    ik = prim.ik
+    other = ARM_NAMES[1 - ARM_NAMES.index(arm)]
+    cur = sim.cup_pose(cup).translation()[:2]
+    others = [sim.cup_pose(c).translation()[:2] for c in layout.targets if c != cup]
+    slots = [np.array(t[:2]) for t in layout.targets.values()]
+    for _ in range(30):
+        a = rng.uniform(0, 2 * np.pi)
+        xy = cur + mag * np.array([np.cos(a), np.sin(a)])
+        if (np.any([np.linalg.norm(xy - o) < 0.11 for o in others]) or np.any([np.linalg.norm(xy - s) < 0.12 for s in slots])
+                or abs(xy[0]) > 0.7 or abs(xy[1]) > 0.7):
+            continue
+        if all(ik.solve(arm, top_down_pose([*xy, z], HOME_YAW[arm]), Q_HOME[arm], Q_HOME[other]) is not None
+               for z in (Z_SAFE, Z_GRASP)):
+            return xy
+    return None
+
+
 def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat=None,
-        log_path=None, verbose=True):
+        log_path=None, verbose=True, image=False, layout="pyramid3", disturb=0.0, assign=False):
     assert condition in CONDITIONS
-    starts = sample_starts(seed)
-    sim = DualArmSim(starts, meshcat)
+    L = get_layout(layout)
+    TARGETS = L.targets
+    starts = L.starts(seed)
+    sim = DualArmSim(starts, meshcat, camera=image)
     prim = Primitives(sim)
     k = 0.02 if noise is True else float(noise)      # noise: False | True (default slope) | slope k (m/m)
     space = ActionSpace(prim, PerceptionNoise(k=k, seed=1000 + seed) if noise else None)
@@ -78,14 +145,40 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
     wall0 = time.time()
     records, invalid, failed_subtasks, budget_hit = [], 0, [], None
     logf = open(log_path, "w") if log_path else None
+    remaining, placed, plan_iter = [c for _, c in L.plan], [], iter(L.plan)
+    default_arm = {c: a for a, c in L.plan}
+    assignments, disturbances, disturbed = [], [], set()
+    rng_d = np.random.default_rng(7000 + seed)
 
-    for arm, cup in PLAN:
+    while remaining:
+        if assign:
+            try:
+                pick = choose_assignment(client, sim, prim, L, remaining, placed)
+            except BudgetExceeded as e:
+                budget_hit = str(e)
+                break
+            except DecisionError:
+                pick = None
+            if pick is None:
+                failed_subtasks.append("assignment")
+                break
+            arm, cup, ad, ncand = pick
+            assignments.append({"cup": cup, "arm": arm, "default_arm": default_arm[cup], "n_candidates": ncand,
+                                "p_choice": round(ad.p_choice, 4), "api_confidence": ad.confidence,
+                                "latency_s": round(ad.latency_s, 4), "tokens": ad.usage.get("total_tokens")})
+            if logf:
+                logf.write(json.dumps({"kind": "assign", **assignments[-1]}) + "\n")
+        else:
+            arm, cup = next(plan_iter)
+        remaining.remove(cup)
         space.start(SubTask(arm, cup, TARGETS[cup]))
         done, fails, same, last = False, 0, 0, None
         for step in range(MAX_DECISIONS_PER_SUBTASK):
             state, options = space.observe(), space.options()
             try:
-                d = client.decide(INSTRUCTIONS, state, options)
+                img = sim.render_png_b64() if image else None     # fixed scene camera, ground-truth view
+                d = client.decide(INSTRUCTIONS + (" An image of the scene is attached." if image else ""),
+                                  state, options, img)
                 chosen = d.choice if d.choice in {o.id for o in options} else None
             except BudgetExceeded as e:
                 budget_hit = str(e)
@@ -106,6 +199,16 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             same = same + 1 if chosen == last else 1
             last = chosen
             truth = space._facts(truth=True)
+            dist_info = None
+            if disturb and cup not in disturbed and not truth["held"] and truth["hand"][2] > 0.25:
+                new_xy = pick_disturbance(sim, prim, L, arm, cup, disturb, rng_d)
+                if new_xy is not None:
+                    old_xy = sim.cup_pose(cup).translation()[:2]
+                    sim.set_cup_xy(cup, new_xy)
+                    disturbed.add(cup)
+                    dist_info = {"cup": cup, "from": [round(float(v), 4) for v in old_xy],
+                                 "to": [round(float(v), 4) for v in new_xy], "mag_m": disturb}
+                    disturbances.append(dist_info)
             rec = {
                 "subtask": f"{arm}:{cup}", "step": step, "chosen": chosen,
                 "p_choice": None if d is None else round(d.p_choice, 4),
@@ -121,7 +224,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
                                     truth["cup"] - np.array(TARGETS[cup]))) * 1000, 1),
                                 "held": truth["held"], "gripper": truth["gstate"]},
                 "probs": None if d is None else {k: round(v, 4) for k, v in d.probs.items()},
-                "state": state,
+                "state": state, "disturbance": dist_info,
             }
             records.append(rec)
             if logf:
@@ -131,6 +234,7 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
                       f"p={rec['p_choice']} step={max_step} ok={res.ok}")
             if space.subtask_done():
                 done = True
+                placed.append(cup)
                 break
             if fails >= MAX_CONSECUTIVE_FAILURES or same >= MAX_SAME_OPTION_RUN:
                 break
@@ -142,7 +246,8 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
             break
 
     sim.hold(SETTLE)
-    out = {"client": client.name, "condition": condition, "seed": seed, "noise": float(noise),
+    out = {"client": client.name, "condition": condition, "seed": seed, "noise": float(noise), "image": bool(image),
+           "layout": layout, "disturb": float(disturb), "assign": bool(assign),
            "starts": starts, "sim_time_s": round(sim.time, 2),
            "wall_time_s": round(time.time() - wall0, 1), "cups": {},
            "n_decisions": len(records), "invalid_decisions": invalid,
@@ -154,8 +259,12 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
         out["cups"][cup] = {"pos": p.round(4).tolist(), "error_m": round(err, 4)}
         ok &= err < TOL
     out["success"] = bool(ok)
+    out["n_cups_ok"] = sum(v["error_m"] < TOL for v in out["cups"].values())
+    out["n_cups"] = len(out["cups"])
+    out["disturbances"] = disturbances
+    out["assignments"] = assignments
     out["collapsed"] = bool(any(v["error_m"] > 0.05 for v in out["cups"].values()))
-    lat = [r["latency_s"] for r in records if r["latency_s"] is not None]
+    lat = [r["latency_s"] for r in records if r["latency_s"] is not None] + [a["latency_s"] for a in assignments]
     if lat:
         out["latency_s"] = {"median": round(statistics.median(lat), 4), "p95": round(_pct(lat, 0.95), 4),
                             "total": round(sum(lat), 3)}
@@ -167,11 +276,12 @@ def run(client: DecisionClient, condition="coarse", seed=0, noise=False, meshcat
     return out
 
 
-def make_client(name: str) -> DecisionClient:
+def make_client(name: str, layout: str = "pyramid3") -> DecisionClient:
     if name == "heuristic":
         return HeuristicDecisionClient()
-    if name == "http":   # hard caps: abort runaway runs
-        return HttpDecisionClient(max_calls=70, max_total_tokens=40_000)
+    if name == "http":   # hard caps: abort runaway runs (six cups need ~2x the budget)
+        big = layout == "pyramid6"
+        return HttpDecisionClient(max_calls=150 if big else 70, max_total_tokens=95_000 if big else 40_000)
     raise SystemExit(f"unknown client {name}")
 
 
@@ -182,6 +292,10 @@ def main():
     ap.add_argument("--seed", type=int, default=0, help="0 = nominal fixed layout")
     ap.add_argument("--noise", type=float, nargs="?", const=0.02, default=0.0,
                     help="perception-noise slope k (sigma = 1mm + k*distance); bare flag = 0.02")
+    ap.add_argument("--image", action="store_true", help="attach a rendered scene image to every decision")
+    ap.add_argument("--layout", default="pyramid3", choices=["pyramid3", "pyramid6"])
+    ap.add_argument("--disturb", type=float, default=0.0, help="shift each ungrasped cup this many metres once")
+    ap.add_argument("--assign", action="store_true", help="the decision model chooses which arm picks which cup")
     ap.add_argument("--log", help="JSONL decision log")
     ap.add_argument("--json", help="summary JSON")
     ap.add_argument("--html", help="Meshcat recording")
@@ -191,11 +305,12 @@ def main():
         from pydrake.all import StartMeshcat
         meshcat = StartMeshcat()
         meshcat.StartRecording(set_visualizations_while_recording=False)
-    out = run(make_client(args.client), args.condition, args.seed, args.noise, meshcat, args.log)
+    out = run(make_client(args.client, args.layout), args.condition, args.seed, args.noise, meshcat, args.log,
+              image=args.image, layout=args.layout, disturb=args.disturb, assign=args.assign)
     if meshcat is not None:
         meshcat.StopRecording(); meshcat.PublishRecording()
         open(args.html, "w").write(meshcat.StaticHtml())
-    print(json.dumps({k: v for k, v in out.items() if k != "starts"}, indent=2))
+    print(json.dumps({k: v for k, v in out.items() if k not in ("starts", "assignments", "disturbances")}, indent=2))
     if args.json:
         json.dump(out, open(args.json, "w"), indent=2)
     return 0 if out["success"] else 1

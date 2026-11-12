@@ -6,7 +6,7 @@ Two implementations share one interface (`DecisionClient.decide`):
   determined by probing the live endpoint (Nov 2026): `input` is a message array; each
   question needs `name`, `instructions`, `type: "choice"` and `choices: [{value, description}]`;
   the reply has `answers[{name, choice, probabilities: [{value, probability}], confidence}]`.
-  Image input is not wired up (shape not yet probed).
+  Image input: a user content list of `input_text` + `input_image` (`image_url` = data URL), probed live.
 * `HeuristicDecisionClient` - deterministic rule-based stand-in (no network). It reads the
   same structured state and emits softmax "probabilities", so the closed loop, logging and
   analysis can be developed and tested offline. It is a baseline, not a language model.
@@ -78,14 +78,18 @@ class HttpDecisionClient(DecisionClient):
         self.timeout, self.retries = timeout, retries
 
     def _build_request(self, instructions, state, options, image_b64):
-        if image_b64:
-            raise DecisionError("image input is not supported yet")
-        view = {k: state[k] for k in self.STATE_KEYS if k in state}
-        view["recent"] = [f"{a['id']}{'' if a['ok'] else ':FAILED'}" for a in state.get("recent_actions", [])[-3:]]
+        if state.get("task") == "assign":            # assignment decisions use their own (small) state
+            view = state
+        else:
+            view = {k: state[k] for k in self.STATE_KEYS if k in state}
+            view["recent"] = [f"{a['id']}{'' if a['ok'] else ':FAILED'}" for a in state.get("recent_actions", [])[-3:]]
         user = f"{instructions}\nState: {json.dumps(view, separators=(',', ':'))}"
+        content = user if not image_b64 else [
+            {"type": "input_text", "text": user},
+            {"type": "input_image", "image_url": f"data:image/png;base64,{image_b64}"}]
         return {
             "model": self.model,
-            "input": [{"role": "user", "content": user}],
+            "input": [{"role": "user", "content": content}],
             "questions": [{
                 "name": "next_action",
                 "instructions": "Choose the single best next primitive for the robot arm.",
@@ -149,6 +153,10 @@ class HeuristicDecisionClient(DecisionClient):
     LOGIT = 5.0
 
     def _rule(self, s: dict) -> str:
+        if s.get("task") == "assign":                # nearest arm to the first offered (dependency-ready) cup
+            first_cup = s["candidates"][0]["id"].split(":")[1]
+            same = [c for c in s["candidates"] if c["id"].split(":")[1] == first_cup]
+            return min(same, key=lambda c: c["hand_home_to_cup_xy_mm"])["id"]
         g, hand, cup = s["gripper"]["state"], s["hand_xyz"], s["cup_xyz"]
         if s["cup_placed"]:
             return "retreat_and_park" if g == "open" else "release"

@@ -25,20 +25,22 @@ TOL = 0.02                # placement tolerance (m)
 SETTLE = 3.0              # must stay put this long after final release (s)
 
 
-def run(meshcat=None, verbose=True, seed=0, noise=0.0):
+def run(meshcat=None, verbose=True, seed=0, noise=0.0, layout="pyramid3"):
     """Open-loop scripted pyramid. With noise=True the pick positions come from a single noisy
     reading taken from the home pose (same noise model as the closed-loop runs); no feedback."""
     from .perception import PerceptionNoise
-    from .scenarios import sample_starts
+    from .layouts import get_layout
     from .scene import Q_HOME
-    starts = sample_starts(seed)
+    L = get_layout(layout)
+    starts = L.starts(seed)
+    plan, targets_ = L.plan, L.targets
     sim = DualArmSim(starts, meshcat)
     prim = Primitives(sim)
     pn = PerceptionNoise(k=0.02 if noise is True else float(noise), seed=1000 + seed) if noise else None
     sim.hold(1.0)
     wall0 = time.time()
-    for arm, cup in PLAN:
-        tx, ty, tz = TARGETS[cup]
+    for arm, cup in plan:
+        tx, ty, tz = targets_[cup]
         cup_xy = None
         if pn is not None:
             hand = prim.ik.fk(arm, Q_HOME[arm]).translation()
@@ -49,10 +51,10 @@ def run(meshcat=None, verbose=True, seed=0, noise=0.0):
         if not r.ok:
             break
     sim.hold(SETTLE)
-    out = {"client": "scripted_open_loop", "condition": "open_loop", "seed": seed, "noise": float(noise),
+    out = {"client": "scripted_open_loop", "condition": "open_loop", "seed": seed, "noise": float(noise), "layout": layout,
            "starts": starts, "sim_time_s": sim.time, "wall_time_s": time.time() - wall0, "cups": {}}
     ok = True
-    for cup, (tx, ty, tz) in TARGETS.items():
+    for cup, (tx, ty, tz) in targets_.items():
         p = sim.cup_pose(cup).translation()
         err = float(np.linalg.norm(p - np.array([tx, ty, tz])))
         out["cups"][cup] = {"pos": p.round(4).tolist(), "error_m": round(err, 4)}
@@ -70,13 +72,14 @@ def main():
     ap.add_argument("--json", help="write result summary JSON")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--noise", type=float, default=0.0)
+    ap.add_argument("--layout", default="pyramid3")
     args = ap.parse_args()
     meshcat = None
     if args.html:
         from pydrake.all import StartMeshcat
         meshcat = StartMeshcat()
         meshcat.StartRecording(set_visualizations_while_recording=False)
-    out = run(meshcat, seed=args.seed, noise=args.noise)
+    out = run(meshcat, seed=args.seed, noise=args.noise, layout=args.layout)
     if meshcat is not None:
         meshcat.StopRecording(); meshcat.PublishRecording()
         open(args.html, "w").write(meshcat.StaticHtml())

@@ -9,9 +9,9 @@ WSG_FORCE = 40.0     # grip force limit (N)
 
 
 class DualArmSim:
-    def __init__(self, cup_xy: dict, meshcat=None):
+    def __init__(self, cup_xy: dict, meshcat=None, camera: bool = False):
         self.cup_xy = dict(cup_xy)
-        self.scene = build_scene(cup_xy, meshcat)
+        self.scene = build_scene(cup_xy, meshcat, camera=camera)
         self.plant = self.scene.plant
         self.meshcat = meshcat
         self.simulator = Simulator(self.scene.diagram)
@@ -74,6 +74,24 @@ class DualArmSim:
 
     def cup_pose(self, cup) -> RigidTransform:
         return self.plant.EvalBodyPoseInWorld(self.pctx, self.plant.GetBodyByName("cup", self.model(cup)))
+
+    def set_cup_xy(self, cup, xy):
+        """Teleport an (ungrasped) cup horizontally and zero its velocity: a scripted disturbance."""
+        body = self.plant.GetBodyByName("cup", self.model(cup))
+        X = self.plant.EvalBodyPoseInWorld(self.pctx, body)
+        self.plant.SetFreeBodyPose(self.pctx, body, RigidTransform(X.rotation(), [xy[0], xy[1], X.translation()[2]]))
+        self.plant.SetVelocities(self.pctx, self.model(cup), np.zeros(6))
+
+    def render_png_b64(self) -> str:
+        """Base64 PNG of the fixed scene camera (requires camera=True)."""
+        import base64
+        import io
+
+        from PIL import Image
+        img = self.scene.diagram.GetOutputPort("camera_color").Eval(self.context)
+        buf = io.BytesIO()
+        Image.fromarray(np.array(img.data)[:, :, :3]).save(buf, format="PNG")
+        return base64.b64encode(buf.getvalue()).decode()
 
     def finger_width(self, arm):
         q = self.plant.GetPositions(self.pctx, self.scene.wsg_models[arm])

@@ -12,6 +12,8 @@ from pydrake.all import (
     InverseDynamicsController, MultibodyPlant, Parser, RigidTransform, RollPitchYaw,
     RotationMatrix, SchunkWsgPositionController,
     MeshcatVisualizer, MeshcatVisualizerParams, Role, FixedOffsetFrame,
+    CameraInfo, ClippingRange, ColorRenderCamera, DepthRange, DepthRenderCamera, MakeRenderEngineVtk,
+    RenderCameraCore, RenderEngineVtkParams, RgbdSensor, SceneGraph,
 )
 
 MODELS = Path(__file__).parent / "models"
@@ -68,7 +70,20 @@ def _controller_plant(arm: str):
     return plant, iiwa
 
 
-def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3) -> Scene:
+CAM_EYE, CAM_TARGET, CAM_SIZE = (1.15, 0.0, 0.85), (0.35, 0.0, 0.08), (320, 240)
+
+
+def _camera_pose():
+    """World pose of a camera at CAM_EYE looking at CAM_TARGET (Drake: +x right, +y down, +z forward)."""
+    z = np.array(CAM_TARGET) - np.array(CAM_EYE)
+    z /= np.linalg.norm(z)
+    x = np.cross(z, [0.0, 0.0, 1.0])
+    x /= np.linalg.norm(x)
+    y = np.cross(z, x)
+    return RigidTransform(RotationMatrix(np.column_stack([x, y, z])), list(CAM_EYE))
+
+
+def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3, camera: bool = False) -> Scene:
     """cup_xy: {cup_name: (x, y)} initial positions of the cups, resting on the table."""
     builder = DiagramBuilder()
     plant, sg = AddMultibodyPlantSceneGraph(builder, time_step)
@@ -116,6 +131,17 @@ def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3) -> Scene:
         builder.ExportInput(idc.get_input_port_desired_state(), f"{arm}_arm_desired_state")
         builder.ExportInput(wsg_ctrl.get_desired_position_input_port(), f"{arm}_wsg_position")
         builder.ExportInput(wsg_ctrl.get_force_limit_input_port(), f"{arm}_wsg_force_limit")
+
+    if camera:   # needs EGL (apt: libegl1 libgl1-mesa-dri) for Drake's offscreen renderer
+        sg.AddRenderer("vtk", MakeRenderEngineVtk(RenderEngineVtkParams()))
+        w, h = CAM_SIZE
+        core = RenderCameraCore("vtk", CameraInfo(width=w, height=h, fov_y=np.radians(50)),
+                                ClippingRange(0.05, 6.0), RigidTransform())
+        sensor = builder.AddSystem(RgbdSensor(SceneGraph.world_frame_id(), _camera_pose(),
+                                              ColorRenderCamera(core, False),
+                                              DepthRenderCamera(core, DepthRange(0.05, 6.0))))
+        builder.Connect(sg.get_query_output_port(), sensor.query_object_input_port())
+        builder.ExportOutput(sensor.color_image_output_port(), "camera_color")
 
     if meshcat is not None:
         MeshcatVisualizer.AddToBuilder(builder, sg, meshcat,

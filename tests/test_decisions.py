@@ -127,3 +127,13 @@ def test_token_budget_stops_the_run(server):
     c.decide("i", {}, OPTS)
     with pytest.raises(BudgetExceeded):
         c.decide("i", {}, OPTS)
+
+
+def test_image_is_sent_as_input_image_content(server):
+    c = HttpDecisionClient(base_url=server, api_key="k")
+    c.decide("look", {"hand_to_cup_xy_mm": 5.0}, OPTS, image_b64="QUJD")
+    content = _Handler.seen[-1][2]["input"][0]["content"]
+    assert [p["type"] for p in content] == ["input_text", "input_image"]
+    assert content[1]["image_url"] == "data:image/png;base64,QUJD"
+    c.decide("no image", {}, OPTS)
+    assert isinstance(_Handler.seen[-1][2]["input"][0]["content"], str)
