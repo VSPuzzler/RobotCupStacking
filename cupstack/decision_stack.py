@@ -8,10 +8,10 @@ import time
 import numpy as np
 
 from .decisions import DecisionError, DecisionsClient
-from .executor import DualArmSim
-from .primitives import GRASP_DZ, PrimitiveResult, Primitives, Z_GRASP, Z_SAFE
+from .primitives import PrimitiveResult, Primitives
 from .scene import ARM_NAMES
-from .scripted_stack import PLAN, SETTLE, START, TARGETS, TOL
+from .scripted_stack import make_sim
+from .task import TASKS, get_task, pyramid3
 
 
 @dataclass
@@ -32,8 +32,9 @@ class PrimitiveOptions:
     Guards enforce basic pick/place ordering. The existing primitive IK still validates
     motion before execution; this is not a cup-aware collision feasibility filter.
     """
-    def __init__(self, primitives):
+    def __init__(self, primitives, task=None):
         self.prim = primitives
+        self.task = task or pyramid3()
         self.index = 0
         self.holding = False
         self.released = False
@@ -41,23 +42,28 @@ class PrimitiveOptions:
 
     @property
     def done(self):
-        return self.index == len(PLAN)
+        return self.index == len(self.task.plan)
+
+    def _cup(self, cup):
+        spec = self.task.cups[cup]
+        return spec.grasp_dz, spec.height / 2 + spec.grasp_dz   # (GRASP_DZ, Z_GRASP)
 
     def observe(self, history):
-        sim = self.prim.sim
+        sim, task = self.prim.sim, self.task
+        cup = task.plan[self.index][1]
         return {
             "sim_time_s": sim.time,
             "cups": {c: {"xyz": sim.cup_pose(c).translation().tolist(),
                           "rotation": sim.cup_pose(c).rotation().matrix().tolist()}
-                     for c in START},
+                     for c in task.starts},
             "arms": {a: {"q": sim.q(a).tolist(),
                           "ee_xyz": self.prim.ee(a).translation().tolist(),
                           "finger_width_m": sim.finger_width(a)} for a in ARM_NAMES},
-            "targets": {c: list(p) for c, p in TARGETS.items()},
-            "active_arm": PLAN[self.index][0], "active_cup": PLAN[self.index][1],
+            "targets": {c: list(p) for c, p in task.targets.items()},
+            "active_arm": task.plan[self.index][0], "active_cup": cup,
             "holding": self.holding, "released": self.released,
-            "retreated": self.retreated, "placement_tolerance_m": TOL,
-            "safe_hand_z_m": Z_SAFE, "grasp_offset_z_m": GRASP_DZ,
+            "retreated": self.retreated, "placement_tolerance_m": task.tol,
+            "safe_hand_z_m": task.z_safe, "grasp_offset_z_m": self._cup(cup)[0],
             "history": history,
         }
 
@@ -65,7 +71,9 @@ class PrimitiveOptions:
         arm, cup = obs["active_arm"], obs["active_cup"]
         ee = np.array(obs["arms"][arm]["ee_xyz"])
         pos = np.array(obs["cups"][cup]["xyz"])
-        target = np.array(TARGETS[cup])
+        target = np.array(self.task.target(cup))
+        grasp_dz, z_grasp = self._cup(cup)
+        z_safe = self.task.z_safe
         options = {}
 
         def add(key, primitive, description, **kwargs):
@@ -82,25 +90,25 @@ class PrimitiveOptions:
         xy = target[:2] if self.holding else pos[:2]
         aligned = np.linalg.norm(ee[:2] - xy) < 0.008
         if not self.holding:
-            grasp_z = pos[2] + GRASP_DZ
-            at_pregrasp = aligned and abs(ee[2] - Z_SAFE) < 0.006
+            grasp_z = pos[2] + grasp_dz
+            at_pregrasp = aligned and abs(ee[2] - z_safe) < 0.006
             at_grasp = aligned and abs(ee[2] - grasp_z) < 0.006
             if not (at_pregrasp or at_grasp):
                 add("approach", "approach", "Move above the observed active cup at safe transit height.",
-                    arm=arm, xy=xy.tolist(), z=Z_SAFE)
+                    arm=arm, xy=xy.tolist(), z=z_safe)
             if aligned and ee[2] > grasp_z + 0.002:
                 # Keep the proven fixed descent from the safe pre-grasp pose;
                 # IK tracking tolerances should not retune the baseline motion.
-                dz = Z_SAFE - Z_GRASP if abs(ee[2] - Z_SAFE) < 0.006 else ee[2] - grasp_z
+                dz = z_safe - z_grasp if abs(ee[2] - z_safe) < 0.006 else ee[2] - grasp_z
                 add("lower", "lower", f"Lower hand by {dz:.4f} m to grasp height z={grasp_z:.4f} m above the active cup.",
                     arm=arm, dz=float(dz))
             if at_grasp:
                 add("grasp", "grasp", "Close fingers on the active cup; check finger width.", arm=arm, cup=cup)
         else:
             # Same carry and release heights as the proven scripted baseline.
-            carry_z = target[2] + GRASP_DZ + 0.12
-            release_z = target[2] + GRASP_DZ + 0.004
-            if pos[2] < 0.14 and not aligned:
+            carry_z = target[2] + grasp_dz + 0.12
+            release_z = target[2] + grasp_dz + 0.004
+            if pos[2] < self.task.cups[cup].height / 2 + 0.095 and not aligned:   # not yet lifted (0.14 m for the standard cup)
                 add("lift", "lift", "Lift the grasped cup 12 cm before transport.", arm=arm, dz=0.12)
             elif not (aligned and (abs(ee[2] - carry_z) < 0.006 or abs(ee[2] - release_z) < 0.006)):
                 add("transport", "transport", "Carry the cup above its target, then descend to pre-place height.",
@@ -113,7 +121,7 @@ class PrimitiveOptions:
                 add("release", "release", "Open fingers to place the cup at its target.", arm=arm)
 
         # Fine alignment options are grounded each time, available near contact only.
-        if abs(ee[2] - (target[2] if self.holding else pos[2]) - GRASP_DZ) < 0.04:
+        if abs(ee[2] - (target[2] if self.holding else pos[2]) - grasp_dz) < 0.04:
             for axis, delta in (("x", xy[0] - ee[0]), ("y", xy[1] - ee[1])):
                 if abs(delta) > 0.002:
                     step = float(np.clip(delta, -0.005, 0.005))
@@ -135,29 +143,48 @@ class PrimitiveOptions:
             self.released = self.retreated = False
 
 
-def evaluate(sim):
-    """Check placement throughout the three-second settling window."""
+def _task_kwargs(client, task):
+    """The original three-cup prompt stays byte-identical; other tasks get their own goal."""
+    if task.name == "pyramid3" or not getattr(client, "accepts_task_text", False):
+        return {}
+    return {"task_text": fixed_plan_prompt(task)}
+
+
+def fixed_plan_prompt(task):
+    return (f"Goal: {task.description} Use the offered motion primitives. World coordinates are "
+            "metres, z up. Arm assignment and cup order are fixed; the observation names the "
+            "active arm and cup and their targets. For EACH active cup, approach above it, lower "
+            "to grasp height, grasp, lift, transport above its target, lower to release height, "
+            "release, retreat, and park. History entries for other cups do not complete steps "
+            "for the current cup. Rise before horizontal travel; align before lowering; release "
+            "only at the target. Reobserve if state is uncertain. Minimize unnecessary actions. "
+            "Primitive ok reports execution status, not guaranteed physical task success.")
+
+
+def evaluate(sim, task=None):
+    """Check placement throughout the settling window (three seconds by default)."""
+    task = task or pyramid3()
     cups = {}
     success = True
     for _ in range(30):
-        sim.hold(SETTLE / 30)
-        for cup, target in TARGETS.items():
+        sim.hold(task.settle / 30)
+        for cup, target in task.targets.items():
             p = sim.cup_pose(cup).translation()
             err = float(np.linalg.norm(p - np.array(target)))
             previous = cups.get(cup, {}).get("max_settle_error_m", 0.0)
             cups[cup] = {"pos": p.tolist(), "error_m": err,
                          "max_settle_error_m": max(previous, err)}
-            success &= err < TOL
+            success &= err < task.tol
     return {"success": bool(success), "cups": cups}
 
 
-def run(client, meshcat=None, max_decisions=100, verbose=True):
+def run(client, meshcat=None, max_decisions=100, verbose=True, task=None):
     if max_decisions <= 0:
         raise ValueError("max_decisions must be positive")
+    task = task or pyramid3()
     wall0 = time.perf_counter()
-    sim = DualArmSim(START, meshcat)
-    prim = Primitives(sim)
-    policy = PrimitiveOptions(prim)
+    sim, prim = make_sim(task, meshcat)
+    policy = PrimitiveOptions(prim, task)
     sim.hold(1.0)
     log, error = [], None
     for _ in range(max_decisions):
@@ -172,7 +199,7 @@ def run(client, meshcat=None, max_decisions=100, verbose=True):
                "observation": obs, "options": {k: asdict(v) for k, v in options.items()}}
         decision_start = time.perf_counter()
         try:
-            decision = client.next_action(obs, descriptions)
+            decision = client.next_action(obs, descriptions, **_task_kwargs(client, task))
             if decision.choice not in options:
                 raise DecisionError("Selected action is outside the offered options")
         except DecisionError as exc:
@@ -202,10 +229,11 @@ def run(client, meshcat=None, max_decisions=100, verbose=True):
             break
     if not policy.done and error is None:
         error = "Decision budget exhausted"
-    out = evaluate(sim)
-    out.update(success=out["success"] and policy.done and error is None,
+    out = evaluate(sim, task)
+    out.update(task=task.name, policy="fixed_plan",
+               success=out["success"] and policy.done and error is None,
                error=error, sim_time_s=sim.time, wall_time_s=time.perf_counter() - wall0,
-               start={c: list(xy) for c, xy in START.items()},
+               start={c: list(xy) for c, xy in task.starts.items()},
                decision_count=len(log), decision_log=log,
                primitive_log=[asdict(r) for r in prim.log])
     return out
@@ -213,7 +241,8 @@ def run(client, meshcat=None, max_decisions=100, verbose=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--json", default="results/decision_stack.json")
+    ap.add_argument("--task", default="pyramid3", choices=sorted(TASKS))
+    ap.add_argument("--json", default=None, help="default: results/decision_stack[_<task>].json")
     ap.add_argument("--html", help="write a self-contained Meshcat replay")
     ap.add_argument("--max-decisions", type=int, default=100)
     ap.add_argument("--timeout", type=float, default=30.0)
@@ -229,8 +258,10 @@ def main():
         from pydrake.all import StartMeshcat
         meshcat = StartMeshcat()
         meshcat.StartRecording(set_visualizations_while_recording=False)
-    out = run(client, meshcat, args.max_decisions)
-    path = Path(args.json)
+    task = get_task(args.task)
+    out = run(client, meshcat, args.max_decisions, task=task)
+    suffix = "" if task.name == "pyramid3" else f"_{task.name}"
+    path = Path(args.json or f"results/decision_stack{suffix}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, indent=2, allow_nan=False) + "\n")
     if meshcat is not None:

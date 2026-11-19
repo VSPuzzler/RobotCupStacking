@@ -14,6 +14,7 @@ from .scene import (
     ARM_BASE, ARM_NAMES, IIWA_URL, MODELS, Q_HOME, WSG_WELDED_URL, X_7_WSG, X_WSG_G,
 )
 
+MAX_JUMP = 0.8       # largest joint change (rad) accepted between consecutive path waypoints
 MIN_DIST = 0.002     # required clearance between collision geometries (m); the iiwa box
                      # collision model has ~7 mm between links 5 and 7 in typical poses
 
@@ -60,12 +61,15 @@ class DualArmIK:
         self.plant.SetPositions(self.pctx, self.iiwa[arm], np.asarray(q))
         return self.plant.CalcRelativeTransform(self.pctx, self.plant.world_frame(), self.G[arm])
 
-    def solve(self, arm, X_WG, q_seed, q_other, pos_tol=5e-4, rot_tol=0.01, min_dist=MIN_DIST):
-        """Retry ladder: nominal -> looser tolerances -> re-seeded from the home pose."""
+    def solve(self, arm, X_WG, q_seed, q_other, pos_tol=5e-4, rot_tol=0.01, min_dist=MIN_DIST,
+              max_jump=None):
+        """Retry ladder: nominal -> looser tolerances -> re-seeded from the home pose.
+        With max_jump, a solution whose largest joint change from q_seed exceeds it is
+        rejected (a re-seeded solve can land in another IK branch)."""
         for seed, pt, rt in ((q_seed, pos_tol, rot_tol), (q_seed, 2 * pos_tol, 3 * rot_tol),
                              (Q_HOME[arm], 2 * pos_tol, 3 * rot_tol)):
             q = self._solve_once(arm, X_WG, seed, q_other, pt, rt, min_dist, q_seed)
-            if q is not None:
+            if q is not None and (max_jump is None or np.max(np.abs(q - q_seed)) <= max_jump):
                 return q
         return None
 
@@ -118,7 +122,9 @@ def cartesian_path(arm, X_goal: RigidTransform, q_start, q_other, step=0.02, min
         quat = X0.rotation().ToQuaternion().slerp(a, X_goal.rotation().ToQuaternion())
         X = RigidTransform(RotationMatrix(quat),
                            (1 - a) * X0.translation() + a * X_goal.translation())
-        q = ik.solve(arm, X, qs[-1], q_other, min_dist=min_dist)
+        # A 2 cm Cartesian step needs far less than 0.8 rad per joint; anything larger is
+        # an IK branch switch that would whip the arm (and fling a held cup).
+        q = ik.solve(arm, X, qs[-1], q_other, min_dist=min_dist, max_jump=MAX_JUMP)
         if q is None:
             return None
         qs.append(q)
