@@ -1,0 +1,46 @@
+[
+  {
+    "task": "pyramid6",
+    "condition": "fixed_plan",
+    "success": true,
+    "decisions": 55,
+    "sim_time_s": 57.3,
+    "max_error_mm": 1.1,
+    "median_api_s": 0.191,
+    "mean_p_choice": 0.965,
+    "error": null
+  },
+  {
+    "task": "pyramid6",
+    "condition": "handwritten",
+    "success": true,
+    "decisions": 12,
+    "sim_time_s": 56.2,
+    "max_error_mm": 1.7,
+    "median_api_s": 0.176,
+    "mean_p_choice": 0.932,
+    "error": null
+  },
+  {
+    "task": "pyramid6",
+    "condition": "generated",
+    "success": true,
+    "decisions": 6,
+    "sim_time_s": 52.1,
+    "max_error_mm": 0.9,
+    "median_api_s": 0.185,
+    "mean_p_choice": 0.818,
+    "error": null
+  },
+  {
+    "task": "pyramid6",
+    "condition": "transfer",
+    "success": true,
+    "decisions": 6,
+    "sim_time_s": 50.3,
+    "max_error_mm": 0.9,
+    "median_api_s": 0.228,
+    "mean_p_choice": 0.858,
+    "error": null
+  }
+]
