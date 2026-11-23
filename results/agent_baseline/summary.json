@@ -1,0 +1,63 @@
+{
+  "rows": [
+    {
+      "task": "pyramid3",
+      "condition": "agent_code",
+      "hints": "none",
+      "model": "gpt-6-sol",
+      "n": 25,
+      "successes": 24,
+      "success": "24/25",
+      "calls_median": 1,
+      "calls_max": 4,
+      "commands_median": 29,
+      "commands_refused_total": 7,
+      "sim_acting_median_s": 40.8,
+      "api_call_latency_median_s": 9.42,
+      "api_episode_latency_median_s": 12.5,
+      "input_tokens_median": 1806,
+      "output_tokens_median": 1417,
+      "reasoning_tokens_median": 652,
+      "input_tokens_total": 92283,
+      "output_tokens_total": 41862
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_direct",
+      "hints": "none",
+      "model": "gpt-6-sol",
+      "n": 25,
+      "successes": 23,
+      "success": "23/25",
+      "calls_median": 3,
+      "calls_max": 30,
+      "commands_median": 28,
+      "commands_refused_total": 4,
+      "sim_acting_median_s": 34.9,
+      "api_call_latency_median_s": 4.53,
+      "api_episode_latency_median_s": 14.5,
+      "input_tokens_median": 6765,
+      "output_tokens_median": 1829,
+      "reasoning_tokens_median": 395,
+      "input_tokens_total": 372621,
+      "output_tokens_total": 70346
+    }
+  ],
+  "failures": [
+    {
+      "file": "pyramid3__agent_code__none__t3.json",
+      "stop_reason": "max_replans",
+      "error": "Program budget exhausted (4 programs)"
+    },
+    {
+      "file": "pyramid3__agent_direct__none__t20.json",
+      "stop_reason": "agent_done",
+      "error": "Agent declared done before the task was complete"
+    },
+    {
+      "file": "pyramid3__agent_direct__none__t21.json",
+      "stop_reason": "agent_done",
+      "error": "Agent declared done before the task was complete"
+    }
+  ]
+}
