@@ -2,16 +2,18 @@
 import numpy as np
 from pydrake.all import RigidTransform, Simulator
 
-from .scene import ARM_NAMES, CUP_HEIGHT, Q_HOME, WSG_OPEN, build_scene
+from .scene import ARM_NAMES, Q_HOME, WSG_OPEN, build_scene
 
 CMD_DT = 0.01        # command update period (s): zero-order hold of desired (q, qd)
 WSG_FORCE = 40.0     # grip force limit (N)
 
 
 class DualArmSim:
-    def __init__(self, cup_xy: dict, meshcat=None):
+    def __init__(self, cup_xy: dict, meshcat=None, cup_specs=None, gripper="tip"):
+        from .task import STANDARD
         self.cup_xy = dict(cup_xy)
-        self.scene = build_scene(cup_xy, meshcat)
+        self.cup_specs = {c: (cup_specs or {}).get(c, STANDARD) for c in cup_xy}
+        self.scene = build_scene(cup_xy, meshcat, cup_specs=cup_specs, gripper=gripper)
         self.plant = self.scene.plant
         self.meshcat = meshcat
         self.simulator = Simulator(self.scene.diagram)
@@ -23,9 +25,12 @@ class DualArmSim:
             self.plant.SetPositions(self.pctx, self.scene.arm_models[a], Q_HOME[a])
         for name, (x, y) in cup_xy.items():
             self.plant.SetFreeBodyPose(self.pctx, self.plant.GetBodyByName("cup", self.model(name)),
-                                       RigidTransform([x, y, CUP_HEIGHT / 2 + 1e-3]))
+                                       RigidTransform([x, y, self.cup_specs[name].height / 2 + 1e-3]))
         self._fix_inputs()
         self.simulator.Initialize()
+
+    def cup_spec(self, cup):
+        return self.cup_specs[cup]
 
     def model(self, cup):
         return self.plant.GetModelInstanceByName(cup)

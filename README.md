@@ -115,3 +115,68 @@ self-contained replay (generated HTML remains git-ignored).
 
 This verifies the fixed-start integration milestone with one live successful trial;
 reliability comparisons and confidence calibration remain later experiments.
+
+### Progress Update 3: generalisable primitives (Nov 19)
+
+Two-level action vocabulary, so the Decisions policy is no longer tied to one task:
+
+- **General primitives** (`cupstack/skills.py`): `move_to`, `move_linear`, `move_delta`,
+  `grasp`, `release`, `home`, `wait`, with targets given symbolically (the grasp point of a
+  cup, the top of a slot) and resolved from measured state at execution time.
+- **Skills**: parameterised sequences of general primitives with preconditions over a fixed
+  predicate vocabulary (`hand_empty`, `holding`, `slot_ready`, `fits`, `reachable`, ...).
+  They are hand-written (`HANDWRITTEN`) or **authored by an LLM** (`cupstack/skill_agent.py`,
+  `gpt-6-sol`, Responses API with a strict JSON schema) from the scene description alone.
+  Every library is validated; invalid ones are returned to the author with the error.
+- **Feasibility filter**: skill instances are offered only when their preconditions hold,
+  every arm/target pair is reachable, and the other arm is home (shared-workspace interlock).
+- **Low-level policy** (`cupstack/skill_stack.py`): `gpt-6-luna` Decisions call that picks
+  among grounded skill instances plus `wait`/`home`/`release`/`raise`. It chooses the cup,
+  arm and slot; nothing about order or arm assignment is fixed.
+
+Tasks (`cupstack/task.py`): `pyramid3` (original, unchanged), `pyramid3_small` (r = 3 cm,
+h = 7 cm), `pyramid3_mixed` (standard base, small top: size must match slot) and
+`pyramid6` (3 + 2 + 1).
+
+```sh
+python -m cupstack.skill_agent --task pyramid3                       # author a library
+python -m cupstack.skill_stack --task pyramid6 --skills results/skills/generated_pyramid3.json
+python -m cupstack.experiments trial --task pyramid6 --condition transfer
+python -m cupstack.experiments summary
+```
+
+**Live results** (`results/generalization/`, one trial per cell, pad gripper):
+
+| task | condition | success | decisions | sim time (s) | max error (mm) | median API (s) | mean p_choice |
+|---|---|---|---|---|---|---|---|
+| pyramid3 | fixed_plan | yes | 29 | 30.7 | 1.2 | 0.186 | 0.928 |
+| pyramid3 | handwritten | yes | 6 | 29.9 | 0.7 | 0.267 | 0.94 |
+| pyramid3 | generated | yes | 3 | 27.5 | 0.9 | 0.162 | 0.793 |
+| pyramid3_small | fixed_plan | yes | 27 | 30.7 | 0.8 | 0.187 | 0.976 |
+| pyramid3_small | handwritten | yes | 6 | 30.1 | 0.3 | 0.197 | 0.958 |
+| pyramid3_small | generated | yes | 3 | 27.4 | 1.2 | 0.188 | 0.86 |
+| pyramid3_small | transfer | yes | 3 | 27.5 | 1.2 | 0.37 | 0.823 |
+| pyramid3_mixed | fixed_plan | yes | 30 | 30.8 | 0.8 | 0.181 | 0.905 |
+| pyramid3_mixed | handwritten | yes | 7 | 30.4 | 0.4 | 0.169 | 0.871 |
+| pyramid3_mixed | generated | yes | 3 | 27.4 | 0.8 | 0.162 | 0.937 |
+| pyramid3_mixed | transfer | yes | 3 | 26.9 | 0.9 | 0.197 | 0.963 |
+| pyramid6 | fixed_plan | yes | 55 | 57.3 | 1.1 | 0.191 | 0.965 |
+| pyramid6 | handwritten | yes | 12 | 56.2 | 1.7 | 0.176 | 0.932 |
+| pyramid6 | generated | yes | 6 | 52.1 | 0.9 | 0.185 | 0.818 |
+| pyramid6 | transfer | yes | 6 | 50.3 | 0.9 | 0.228 | 0.858 |
+
+Conditions: `fixed_plan` = original task-specific primitives with fixed order/arms;
+`handwritten` = human pick/place skills; `generated` = LLM-authored skills for that task;
+`transfer` = the library authored once for `pyramid3`, reused unchanged. The LLM chose a
+single guarded pick-and-place skill (one decision per cup); for the mixed task it also added
+a `place_held` recovery skill. All 15 trials succeeded with max error <= 1.7 mm. This is one
+trial per cell, not a reliability or calibration study.
+
+Physics changes needed for the new tasks (the original `pyramid3` keeps the stock gripper):
+- **Pad gripper**: the stock WSG touches through four 1 mm spheres per finger; on a cylinder
+  only one touches, so a pinched cup pivots freely and swung about +-30 deg on long carries.
+  `gripper="pad"` removes the spheres and makes the finger boxes rigid-hydroelastic
+  (tilt < 2 deg).
+- **IK jump limit**: Cartesian paths reject waypoint solutions that change any joint by more
+  than 0.8 rad (a re-seeded IK solve could switch branches and whip the arm).
+- Slot occupancy requires the cup to be upright; `pyramid6` uses 4 cm base gaps.

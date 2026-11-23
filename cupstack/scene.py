@@ -42,6 +42,31 @@ HOME_YAW = {"left": np.pi, "right": 0.0}
 WSG_OPEN, WSG_CLOSED = 0.10, 0.0
 
 
+GRIPPERS = ("tip", "pad")
+_PAD_PROPS = ("<drake:proximity_properties><drake:rigid_hydroelastic/>"
+              "<drake:mu_dynamic>1.0</drake:mu_dynamic><drake:mu_static>1.0</drake:mu_static>"
+              "</drake:proximity_properties>")
+
+
+def _wsg_pad_sdf(parser):
+    """The WSG model touches objects through four 1 mm spheres per finger; on a cylinder
+    only one of them makes contact, so a pinched cup pivots freely about the finger axis
+    and swings on long carries. The "pad" variant removes the spheres and makes the finger
+    boxes rigid-hydroelastic, so the cup is held over a contact patch instead."""
+    import re
+    text = Path(parser.package_map().ResolveUrl(WSG_URL)).read_text()
+    text = re.sub(r'<collision name="(left|right)_(top|bottom|left|right)">.*?</collision>', "",
+                  text, flags=re.S)
+    text = text.replace("<box>\n            <size>0.012 0.082 0.02</size>\n          </box>\n        </geometry>",
+                        "<box>\n            <size>0.012 0.082 0.02</size>\n          </box>\n        </geometry>"
+                        + _PAD_PROPS)
+    if text.count(_PAD_PROPS) != 2:
+        raise RuntimeError("unexpected WSG SDF layout; cannot build pad fingers")
+    if 'xmlns:drake' not in text:
+        text = text.replace("<sdf ", '<sdf xmlns:drake="http://drake.mit.edu" ', 1)
+    return text
+
+
 @dataclass
 class Scene:
     diagram: object
@@ -68,8 +93,13 @@ def _controller_plant(arm: str):
     return plant, iiwa
 
 
-def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3) -> Scene:
-    """cup_xy: {cup_name: (x, y)} initial positions of the cups, resting on the table."""
+def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3, cup_specs=None,
+                gripper: str = "tip") -> Scene:
+    """cup_xy: {cup_name: (x, y)} initial positions of the cups, resting on the table.
+    cup_specs: optional {cup_name: task.CupSpec}; default is the standard cup.sdf.
+    gripper: "tip" (stock WSG point-contact tips) or "pad" (see _wsg_pad_sdf)."""
+    if gripper not in GRIPPERS:
+        raise ValueError(f"gripper must be one of {GRIPPERS}")
     builder = DiagramBuilder()
     plant, sg = AddMultibodyPlantSceneGraph(builder, time_step)
     parser = Parser(plant)
@@ -81,7 +111,10 @@ def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3) -> Scene:
     for arm in ARM_NAMES:
         iiwa = parser.AddModelsFromUrl(IIWA_URL)[0]
         plant.RenameModelInstance(iiwa, f"iiwa_{arm}")
-        wsg = parser.AddModelsFromUrl(WSG_URL)[0]
+        if gripper == "pad":
+            wsg = parser.AddModelsFromString(_wsg_pad_sdf(parser), "sdf")[0]
+        else:
+            wsg = parser.AddModelsFromUrl(WSG_URL)[0]
         plant.RenameModelInstance(wsg, f"wsg_{arm}")
         plant.WeldFrames(plant.world_frame(), plant.GetFrameByName("iiwa_link_0", iiwa),
                          ARM_BASE[arm])
@@ -90,7 +123,11 @@ def build_scene(cup_xy: dict, meshcat=None, time_step: float = 1e-3) -> Scene:
         scene.arm_models[arm], scene.wsg_models[arm] = iiwa, wsg
 
     for name in cup_xy:
-        m = parser.AddModels(str(MODELS / "cup.sdf"))[0]
+        if cup_specs and name in cup_specs:
+            from .task import cup_sdf
+            m = parser.AddModelsFromString(cup_sdf(cup_specs[name]), "sdf")[0]
+        else:
+            m = parser.AddModels(str(MODELS / "cup.sdf"))[0]
         plant.RenameModelInstance(m, name)
         scene.cup_names.append(name)
 

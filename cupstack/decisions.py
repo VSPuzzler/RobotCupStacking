@@ -50,7 +50,23 @@ def parse_answer(response, options, latency=0.0):
         raise DecisionError(f"Invalid Decisions response: {exc}") from exc
 
 
+DEFAULT_TASK_TEXT = (
+    "Build the three-cup pyramid using the offered motion primitives. "
+    "World coordinates are metres, z up. Finish both base cups before the top. "
+    "Arm assignment and cup order are fixed. Use measured cup and hand poses "
+    "and previous outcomes to choose the next useful action. For EACH active cup, "
+    "approach above it, lower to grasp height, grasp, lift, transport above its "
+    "target, lower to release height, release, retreat, and park. History entries "
+    "for other cups do not complete steps for the current cup. Rise before "
+    "horizontal travel; align before lowering; release only at the target. "
+    "After release, retreat then park. Reobserve if state is uncertain. "
+    "Minimize unnecessary actions. Primitive ok reports execution status, "
+    "not guaranteed physical task success.")
+
+
 class DecisionsClient:
+    accepts_task_text = True
+
     def __init__(self, api_key=None, model="gpt-6-luna", timeout=30.0):
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
         if not self.api_key:
@@ -59,41 +75,37 @@ class DecisionsClient:
             raise ValueError("timeout must be positive and finite")
         self.model, self.timeout = model, timeout
 
-    def next_action(self, observation, options):
+    def next_action(self, observation, options, task_text=None,
+                    question="Which offered action should execute next?"):
         payload = {
             "model": self.model,
             "input": [{"role": "user", "content": [
-                {"type": "input_text", "text": (
-                    "Build the three-cup pyramid using the offered motion primitives. "
-                    "World coordinates are metres, z up. Finish both base cups before the top. "
-                    "Arm assignment and cup order are fixed. Use measured cup and hand poses "
-                    "and previous outcomes to choose the next useful action. For EACH active cup, "
-                    "approach above it, lower to grasp height, grasp, lift, transport above its "
-                    "target, lower to release height, release, retreat, and park. History entries "
-                    "for other cups do not complete steps for the current cup. Rise before "
-                    "horizontal travel; align before lowering; release only at the target. "
-                    "After release, retreat then park. Reobserve if state is uncertain. "
-                    "Minimize unnecessary actions. Primitive ok reports execution status, "
-                    "not guaranteed physical task success.")},
+                {"type": "input_text", "text": task_text or DEFAULT_TASK_TEXT},
                 {"type": "input_json", "data": observation},
             ]}],
             "questions": [{
                 "type": "choice", "name": "next_action",
-                "instructions": "Which offered action should execute next?",
+                "instructions": question,
                 "choices": [{"value": key, "description": description}
                             for key, description in options.items()],
             }],
         }
-        request = Request("https://api.openai.com/v1/decisions",
-                          data=json.dumps(payload, allow_nan=False).encode(),
-                          headers={"Authorization": f"Bearer {self.api_key}",
-                                   "Content-Type": "application/json"}, method="POST")
-        start = time.perf_counter()
-        try:
-            with urlopen(request, timeout=self.timeout) as result:
-                response = json.load(result)
-        except HTTPError as exc:
-            raise DecisionError(f"Decisions API HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, OSError, ValueError) as exc:
-            raise DecisionError(f"Decisions request failed ({type(exc).__name__})") from exc
-        return parse_answer(response, options, time.perf_counter() - start)
+        response, latency = post_json("decisions", payload, self.api_key, self.timeout)
+        return parse_answer(response, options, latency)
+
+
+def post_json(endpoint, payload, api_key, timeout):
+    """POST to https://api.openai.com/v1/<endpoint>; returns (parsed JSON, latency s)."""
+    request = Request(f"https://api.openai.com/v1/{endpoint}",
+                      data=json.dumps(payload, allow_nan=False).encode(),
+                      headers={"Authorization": f"Bearer {api_key}",
+                               "Content-Type": "application/json"}, method="POST")
+    start = time.perf_counter()
+    try:
+        with urlopen(request, timeout=timeout) as result:
+            response = json.load(result)
+    except HTTPError as exc:
+        raise DecisionError(f"{endpoint.title()} API HTTP {exc.code}") from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise DecisionError(f"{endpoint.title()} request failed ({type(exc).__name__})") from exc
+    return response, time.perf_counter() - start
