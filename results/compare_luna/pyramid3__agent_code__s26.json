@@ -1,0 +1,1259 @@
+{
+  "success": true,
+  "slots": {
+    "s0_0": {
+      "cup": "cup_left",
+      "error_m": 0.0004953660868315412,
+      "max_settle_error_m": 0.0004953660868315412,
+      "pos": [
+        0.34951210210371814,
+        -0.050085659825643856,
+        0.0449976341899459
+      ]
+    },
+    "s0_1": {
+      "cup": "cup_right",
+      "error_m": 0.00039463804666322125,
+      "max_settle_error_m": 0.00039463804666322125,
+      "pos": [
+        0.3496137940690769,
+        0.05008110841788957,
+        0.04499763539824827
+      ]
+    },
+    "s1_0": {
+      "cup": "cup_top",
+      "error_m": 0.0005170848277632294,
+      "max_settle_error_m": 0.0005170848277632294,
+      "pos": [
+        0.35051531411580117,
+        -4.1585488273605544e-05,
+        0.13499006378724004
+      ]
+    }
+  },
+  "task": "pyramid3",
+  "policy": "agent",
+  "condition": "agent_code",
+  "mode": "code",
+  "hints": "none",
+  "model": "gpt-6-luna",
+  "gripper": "pad",
+  "stop_reason": "task_complete",
+  "error": null,
+  "sim_time_s": 35.20000000000003,
+  "sim_time_acting_s": 31.19999999999999,
+  "wall_time_s": 72.82102916704025,
+  "decision_count": 2,
+  "command_count": 29,
+  "commands_failed": 1,
+  "api": {
+    "calls": 2,
+    "models": [
+      "gpt-6-luna"
+    ],
+    "input_tokens": 4672,
+    "cached_input_tokens": 0,
+    "output_tokens": 3859,
+    "reasoning_tokens": 2885,
+    "latency_total_s": 35.3772,
+    "latency_median_s": 17.6886,
+    "latency_max_s": 18.6485
+  },
+  "config": {
+    "max_turns": 30,
+    "max_commands_per_turn": 12,
+    "max_replans": 3,
+    "max_commands": 200,
+    "max_sim_time": 240.0,
+    "reasoning_effort": null
+  },
+  "prompt_prefix": "You control a two-arm robot in a physics simulation and must complete a manipulation task by commanding the robot directly. There are no built-in skills: you decide every motion.\n\nWorld and robot\n- World frame in metres, z up. The table top is the plane z = 0.\n- Arm \"left\" is mounted at (0, -0.5, 0) and arm \"right\" at (0, +0.5, 0); they face each other across the table.\n- Each arm ends in a parallel-jaw gripper that always points straight down. The point you command is the arm's grasp frame: the midpoint between the two fingertips.\n- yaw is the hand's rotation about the vertical axis in radians. With the default yaw (left: pi, right: 0) the fingers close along the world x axis.\n- Finger separation ranges from 0.10 m (fully open) to 0 (closed). Both hands start open.\n- Home grasp-frame positions, where the arms start: left [0.2995, -0.1996, 0.2995], right [0.2995, 0.1996, 0.2995].\n\nCommands\n- move_ee(arm, x, y, z, yaw=None, speed=0.3): move the arm's grasp frame in a straight line to (x, y, z). speed is a fraction (0.05 to 1.0) of the joint speed limits. Before moving, a planner solves inverse kinematics along the whole line and checks collisions between the two arms, between an arm and the table, and of an arm with itself. It does NOT know about cups: the robot can hit, push or topple them. If no valid path exists the command is refused (ok = false) and nothing moves. Only one arm moves at a time; the other holds still where it is and is an obstacle.\n- set_gripper(arm, width): command the finger separation (0 to 0.10 m) and wait 1 s. The fingers are force-limited and stop on contact. Returns the measured separation as finger_width_m.\n- wait(seconds): hold still for up to 2 s.\nEvery command returns ok and info. ok means the command was executed, not that it achieved anything useful.\nLimits per episode: 200 commands and 240 simulated seconds.\nWorkspace box for the grasp frame: x in [0.0, 0.85], y in [-0.75, 0.75], z in [0.0, 0.8].\n\nScene data\n- cups: radius_m, height_m, size (class), start_xy. A cup's position is always its centre. grasp_offset_above_centre_m is the height above the cup's centre at which the grasp frame must be for the fingers to pinch that cup.\n- slots: xyz is where a cup's centre must end up; size is the cup class the slot takes; supports are the slots whose cups this slot's cup rests on.\n- safe_transit_z_m is a grasp-frame height at which a carried cup clears every cup that can be standing below it while the task is unfinished.\n- In the state, held_by / holding / in_slot / occupant / ready / at_home and all positions are measured from the simulator.\n\nGoal\nBuild a 3-cup pyramid: two base cups side by side, one cup on top. The task is complete when every slot holds an upright cup of its size class with the cup's centre within 0.02 m of the slot's xyz and no hand is holding a cup; this must still be true 3 s later.\n\nHow you act\nReply with JSON containing note (brief working notes) and code: a Python program that is run once, starting from the current state.\n- Predefined names: robot (robot.move_ee, robot.set_gripper and robot.wait with the signatures above, and robot.get_state(), which returns the current measured state as a dict in the format shown under \"Current state\"), scene (the dict shown under \"Scene\") and math.\n- No imports, classes, with-statements or names starting with an underscore. Available builtins: abs, all, any, bool, dict, enumerate, filter, float, int, isinstance, len, list, map, max, min, range, repr, reversed, round, set, sorted, str, sum, tuple, zip, Exception, ArithmeticError, IndexError, KeyError, RuntimeError, TypeError, ValueError, ZeroDivisionError, print.\n- Commands return dicts and never raise; check result[\"ok\"]. Raise an exception to stop early.\n- print() output (first 4000 characters) is shown to you afterwards.\nWhen the program ends, raises or is stopped by a limit and the task is not complete, you are called again with your program, its outcome and the new state, and should write a program that continues from there. You can write at most 4 programs in total.\n\nScene\n{\"name\":\"pyramid3\",\"description\":\"Build a 3-cup pyramid: two base cups side by side, one cup on top.\",\"cups\":{\"cup_left\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.4269,-0.3329]},\"cup_right\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.4109,0.2281]},\"cup_top\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.4909,-0.219]}},\"slots\":{\"s0_0\":{\"xyz\":[0.35,-0.05,0.045],\"size\":\"standard\",\"supports\":[]},\"s0_1\":{\"xyz\":[0.35,0.05,0.045],\"size\":\"standard\",\"supports\":[]},\"s1_0\":{\"xyz\":[0.35,0.0,0.135],\"size\":\"standard\",\"supports\":[\"s0_0\",\"s0_1\"]}},\"placement_tolerance_m\":0.02,\"safe_transit_z_m\":0.32,\"gripper\":\"pad\"}\n",
+  "decision_log": [
+    {
+      "turn": 0,
+      "attempt": 0,
+      "kind": "program",
+      "prompt": "\nCurrent state\n{\"sim_time_s\":1.0,\"task\":\"Build a 3-cup pyramid: two base cups side by side, one cup on top.\",\"cups\":{\"cup_left\":{\"xyz\":[0.4269,-0.3329,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_right\":{\"xyz\":[0.4109,0.2281,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_top\":{\"xyz\":[0.4909,-0.219,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true}},\"slots\":{\"s0_0\":{\"xyz\":[0.35,-0.05,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s0_1\":{\"xyz\":[0.35,0.05,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s1_0\":{\"xyz\":[0.35,0.0,0.135],\"size\":\"standard\",\"supports\":[\"s0_0\",\"s0_1\"],\"occupant\":null,\"ready\":false}},\"arms\":{\"left\":{\"ee_xyz\":[0.2995,-0.1996,0.2995],\"at_home\":true,\"holding\":null,\"finger_width_m\":0.1},\"right\":{\"ee_xyz\":[0.2995,0.1996,0.2995],\"at_home\":true,\"holding\":null,\"finger_width_m\":0.1}},\"slots_remaining\":3}\nCommand history (0 so far)\nYour previous note\n(none: this is your first call)\nCalls left after this one: 3\n",
+      "reply": {
+        "note": "Move the two base cups into their slots, then place the top cup. Check each command and wait 3 seconds to verify stability.",
+        "code": "def run(cmd):\n    result = cmd\n    if not result[\"ok\"]:\n        raise RuntimeError(repr(result))\n    return result\n\ndef move(arm, xyz):\n    return run(robot.move_ee(arm, xyz[0], xyz[1], xyz[2]))\n\ndef transfer(arm, source, target):\n    move(arm, [source[0], source[1], 0.32])\n    move(arm, [source[0], source[1], source[2] + 0.01])\n    run(robot.set_gripper(arm, 0.0))\n    move(arm, [source[0], source[1], 0.32])\n    move(arm, [target[0], target[1], 0.32])\n    move(arm, [target[0], target[1], target[2] + 0.01])\n    run(robot.set_gripper(arm, 0.10))\n    move(arm, [target[0], target[1], 0.32])\n\ntransfer(\"left\", [0.4269, -0.3329, 0.045], [0.35, -0.05, 0.045])\nmove(\"left\", [0.20, -0.35, 0.32])\ntransfer(\"right\", [0.4109, 0.2281, 0.045], [0.35, 0.05, 0.045])\nmove(\"right\", [0.20, 0.35, 0.32])\ntransfer(\"left\", [0.4909, -0.219, 0.045], [0.35, 0.0, 0.135])\nrun(robot.wait(2.0))\nrun(robot.wait(1.0))\nprint(robot.get_state())"
+      },
+      "model": "gpt-6-luna",
+      "api_latency_s": 18.648487333091907,
+      "attempts": 1,
+      "response_id": "resp_0f91be84d442238d006b04dd2a67e087d2a2e5b92bd4e5a8a4",
+      "input_tokens": 1816,
+      "cached_input_tokens": 0,
+      "output_tokens": 2084,
+      "reasoning_tokens": 1611,
+      "usage": {
+        "input_tokens": 1816,
+        "input_tokens_details": {
+          "cache_write_tokens": 1813,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 1813
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 2084,
+        "output_tokens_details": {
+          "reasoning_tokens": 1611
+        },
+        "total_tokens": 3900
+      },
+      "program": {
+        "completed": false,
+        "error": "RuntimeError: {'i': 8, 'op': 'move_ee', 'args': {'arm': 'left', 'x': 0.2, 'y': -0.35, 'z': 0.32, 'yaw': None, 'speed': 0.3}, 'ok': False, 'info': 'refused: no collision-free IK solution along the straight line to that pose (out of reach, or the other arm / the table is in the way); nothing moved', 'sim_time_s': 1 (line 4: `raise RuntimeError(repr(result))`)",
+        "stopped": null,
+        "stdout": ""
+      },
+      "results": [
+        {
+          "i": 0,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4269,
+            "y": -0.3329,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 2.06,
+          "sim_dt_s": 1.06,
+          "ee_xyz": [
+            0.4269,
+            -0.333,
+            0.3196
+          ]
+        },
+        {
+          "i": 1,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4269,
+            "y": -0.3329,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 3.39,
+          "sim_dt_s": 1.33,
+          "ee_xyz": [
+            0.4263,
+            -0.3324,
+            0.0546
+          ]
+        },
+        {
+          "i": 2,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 4.39,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 3,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4269,
+            "y": -0.3329,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 5.73,
+          "sim_dt_s": 1.34,
+          "ee_xyz": [
+            0.4263,
+            -0.3335,
+            0.3202
+          ]
+        },
+        {
+          "i": 4,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.05,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 6.97,
+          "sim_dt_s": 1.24,
+          "ee_xyz": [
+            0.3491,
+            -0.0496,
+            0.3194
+          ]
+        },
+        {
+          "i": 5,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.05,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 8.14,
+          "sim_dt_s": 1.17,
+          "ee_xyz": [
+            0.3495,
+            -0.0496,
+            0.0544
+          ]
+        },
+        {
+          "i": 6,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 9.14,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 7,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.05,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 10.34,
+          "sim_dt_s": 1.2,
+          "ee_xyz": [
+            0.3495,
+            -0.0505,
+            0.3204
+          ]
+        },
+        {
+          "i": 8,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.2,
+            "y": -0.35,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": false,
+          "info": "refused: no collision-free IK solution along the straight line to that pose (out of reach, or the other arm / the table is in the way); nothing moved",
+          "sim_time_s": 10.34,
+          "sim_dt_s": 0.0,
+          "ee_xyz": [
+            0.3495,
+            -0.0505,
+            0.3204
+          ]
+        }
+      ]
+    },
+    {
+      "turn": 1,
+      "attempt": 0,
+      "kind": "program",
+      "prompt": "\nCurrent state\n{\"sim_time_s\":10.34,\"task\":\"Build a 3-cup pyramid: two base cups side by side, one cup on top.\",\"cups\":{\"cup_left\":{\"xyz\":[0.3495,-0.05,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":\"s0_0\",\"upright\":true},\"cup_right\":{\"xyz\":[0.4109,0.2281,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_top\":{\"xyz\":[0.4909,-0.219,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true}},\"slots\":{\"s0_0\":{\"xyz\":[0.35,-0.05,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":\"cup_left\",\"ready\":true},\"s0_1\":{\"xyz\":[0.35,0.05,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s1_0\":{\"xyz\":[0.35,0.0,0.135],\"size\":\"standard\",\"supports\":[\"s0_0\",\"s0_1\"],\"occupant\":null,\"ready\":false}},\"arms\":{\"left\":{\"ee_xyz\":[0.3495,-0.0505,0.3204],\"at_home\":false,\"holding\":null,\"finger_width_m\":0.1},\"right\":{\"ee_xyz\":[0.2995,0.1996,0.2995],\"at_home\":true,\"holding\":null,\"finger_width_m\":0.1}},\"slots_remaining\":2}\nCommand history (9 so far)\n#0 move_ee(arm=left, x=0.4269, y=-0.3329, z=0.32, speed=0.3) -> ok ee_xyz=[0.4269, -0.333, 0.3196]\n#1 move_ee(arm=left, x=0.4269, y=-0.3329, z=0.055, speed=0.3) -> ok ee_xyz=[0.4263, -0.3324, 0.0546]\n#2 set_gripper(arm=left, width=0) -> ok finger_width_m=0.0682\n#3 move_ee(arm=left, x=0.4269, y=-0.3329, z=0.32, speed=0.3) -> ok ee_xyz=[0.4263, -0.3335, 0.3202]\n#4 move_ee(arm=left, x=0.35, y=-0.05, z=0.32, speed=0.3) -> ok ee_xyz=[0.3491, -0.0496, 0.3194]\n#5 move_ee(arm=left, x=0.35, y=-0.05, z=0.055, speed=0.3) -> ok ee_xyz=[0.3495, -0.0496, 0.0544]\n#6 set_gripper(arm=left, width=0.1) -> ok finger_width_m=0.1\n#7 move_ee(arm=left, x=0.35, y=-0.05, z=0.32, speed=0.3) -> ok ee_xyz=[0.3495, -0.0505, 0.3204]\n#8 move_ee(arm=left, x=0.2, y=-0.35, z=0.32, speed=0.3) -> NOT OK: refused: no collision-free IK solution along the straight line to that pose (out of reach, or the other arm / the table is in the way); nothing moved ee_xyz=[0.3495, -0.0505, 0.3204]\nYour previous program\n```python\ndef run(cmd):\n    result = cmd\n    if not result[\"ok\"]:\n        raise RuntimeError(repr(result))\n    return result\n\ndef move(arm, xyz):\n    return run(robot.move_ee(arm, xyz[0], xyz[1], xyz[2]))\n\ndef transfer(arm, source, target):\n    move(arm, [source[0], source[1], 0.32])\n    move(arm, [source[0], source[1], source[2] + 0.01])\n    run(robot.set_gripper(arm, 0.0))\n    move(arm, [source[0], source[1], 0.32])\n    move(arm, [target[0], target[1], 0.32])\n    move(arm, [target[0], target[1], target[2] + 0.01])\n    run(robot.set_gripper(arm, 0.10))\n    move(arm, [target[0], target[1], 0.32])\n\ntransfer(\"left\", [0.4269, -0.3329, 0.045], [0.35, -0.05, 0.045])\nmove(\"left\", [0.20, -0.35, 0.32])\ntransfer(\"right\", [0.4109, 0.2281, 0.045], [0.35, 0.05, 0.045])\nmove(\"right\", [0.20, 0.35, 0.32])\ntransfer(\"left\", [0.4909, -0.219, 0.045], [0.35, 0.0, 0.135])\nrun(robot.wait(2.0))\nrun(robot.wait(1.0))\nprint(robot.get_state())\n```\nOutcome: RuntimeError: {'i': 8, 'op': 'move_ee', 'args': {'arm': 'left', 'x': 0.2, 'y': -0.35, 'z': 0.32, 'yaw': None, 'speed': 0.3}, 'ok': False, 'info': 'refused: no collision-free IK solution along the straight line to that pose (out of reach, or the other arm / the table is in the way); nothing moved', 'sim_time_s': 1 (line 4: `raise RuntimeError(repr(result))`); the task is not complete.\nPrinted output:\n(none)\nYour previous note\nMove the two base cups into their slots, then place the top cup. Check each command and wait 3 seconds to verify stability.\nCalls left after this one: 2\n",
+      "reply": {
+        "note": "The first base cup is already in place. Move the left arm clear, place the second base cup with the right arm, then place the top cup and verify stability.",
+        "code": "def check(result):\n    if not result[\"ok\"]:\n        raise RuntimeError(repr(result))\n    return result\n\ndef move(arm, x, y, z):\n    return check(robot.move_ee(arm, x, y, z))\n\ndef transfer(arm, sx, sy, sz, tx, ty, tz):\n    move(arm, sx, sy, 0.32)\n    move(arm, sx, sy, sz + 0.01)\n    check(robot.set_gripper(arm, 0.0))\n    move(arm, sx, sy, 0.32)\n    move(arm, tx, ty, 0.32)\n    move(arm, tx, ty, tz + 0.01)\n    check(robot.set_gripper(arm, 0.10))\n    move(arm, tx, ty, 0.32)\n\nparked = False\nfor pose in [[0.30, -0.25, 0.32], [0.32, -0.28, 0.32], [0.35, -0.30, 0.32]]:\n    result = robot.move_ee(\"left\", pose[0], pose[1], pose[2])\n    if result[\"ok\"]:\n        parked = True\n        break\nif not parked:\n    raise RuntimeError(\"Could not move left arm clear: \" + repr(result))\n\ntransfer(\"right\", 0.4109, 0.2281, 0.045, 0.35, 0.05, 0.045)\nmove(\"right\", 0.2995, 0.1996, 0.2995)\ntransfer(\"left\", 0.4909, -0.219, 0.045, 0.35, 0.0, 0.135)\ncheck(robot.wait(2.0))\ncheck(robot.wait(1.0))\nprint(robot.get_state())"
+      },
+      "model": "gpt-6-luna",
+      "api_latency_s": 16.72867854195647,
+      "attempts": 1,
+      "response_id": "resp_077e3fc60dbedb1b006b04dd45e21887d281884d50485af5e5",
+      "input_tokens": 2856,
+      "cached_input_tokens": 0,
+      "output_tokens": 1775,
+      "reasoning_tokens": 1274,
+      "usage": {
+        "input_tokens": 2856,
+        "input_tokens_details": {
+          "cache_write_tokens": 2853,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 2853
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 1775,
+        "output_tokens_details": {
+          "reasoning_tokens": 1274
+        },
+        "total_tokens": 4631
+      },
+      "program": {
+        "completed": true,
+        "error": null,
+        "stopped": null,
+        "stdout": "{'sim_time_s': 32.2, 'task': 'Build a 3-cup pyramid: two base cups side by side, one cup on top.', 'cups': {'cup_left': {'xyz': [0.3495, -0.0501, 0.045], 'size': 'standard', 'radius_m': 0.04, 'height_m': 0.09, 'held_by': None, 'in_slot': 's0_0', 'upright': True}, 'cup_right': {'xyz': [0.3496, 0.0501, 0.045], 'size': 'standard', 'radius_m': 0.04, 'height_m': 0.09, 'held_by': None, 'in_slot': 's0_1', 'upright': True}, 'cup_top': {'xyz': [0.3505, -0.0, 0.135], 'size': 'standard', 'radius_m': 0.04, 'height_m': 0.09, 'held_by': None, 'in_slot': 's1_0', 'upright': True}}, 'slots': {'s0_0': {'xyz': [0.35, -0.05, 0.045], 'size': 'standard', 'supports': [], 'occupant': 'cup_left', 'ready': True}, 's0_1': {'xyz': [0.35, 0.05, 0.045], 'size': 'standard', 'supports': [], 'occupant': 'cup_right', 'ready': True}, 's1_0': {'xyz': [0.35, 0.0, 0.135], 'size': 'standard', 'supports': ['s0_0', 's0_1'], 'occupant': 'cup_top', 'ready': True}}, 'arms': {'left': {'ee_xyz': [0.3495, -0.0005, 0.3195], 'at_home': False, 'holding': None, 'finger_width_m': 0.1}, 'right': {'ee_xyz': [0.3, 0.1991, 0.3], 'at_home': True, 'holding': None, 'finger_width_m': 0.1}}, 'slots_remaining': 0}\n"
+      },
+      "results": [
+        {
+          "i": 9,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.3,
+            "y": -0.25,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 11.52,
+          "sim_dt_s": 1.18,
+          "ee_xyz": [
+            0.3002,
+            -0.2504,
+            0.3204
+          ]
+        },
+        {
+          "i": 10,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.4109,
+            "y": 0.2281,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 12.19,
+          "sim_dt_s": 0.67,
+          "ee_xyz": [
+            0.4112,
+            0.2289,
+            0.3196
+          ]
+        },
+        {
+          "i": 11,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.4109,
+            "y": 0.2281,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 13.47,
+          "sim_dt_s": 1.28,
+          "ee_xyz": [
+            0.4104,
+            0.2276,
+            0.0546
+          ]
+        },
+        {
+          "i": 12,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 14.47,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 13,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.4109,
+            "y": 0.2281,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 15.77,
+          "sim_dt_s": 1.3,
+          "ee_xyz": [
+            0.4103,
+            0.2287,
+            0.3202
+          ]
+        },
+        {
+          "i": 14,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.05,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 16.58,
+          "sim_dt_s": 0.81,
+          "ee_xyz": [
+            0.349,
+            0.0495,
+            0.3194
+          ]
+        },
+        {
+          "i": 15,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.05,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 17.75,
+          "sim_dt_s": 1.17,
+          "ee_xyz": [
+            0.3496,
+            0.0496,
+            0.0544
+          ]
+        },
+        {
+          "i": 16,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 18.75,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 17,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.05,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 19.95,
+          "sim_dt_s": 1.2,
+          "ee_xyz": [
+            0.3495,
+            0.0505,
+            0.3204
+          ]
+        },
+        {
+          "i": 18,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.2995,
+            "y": 0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 21.02,
+          "sim_dt_s": 1.07,
+          "ee_xyz": [
+            0.2997,
+            0.1998,
+            0.2999
+          ]
+        },
+        {
+          "i": 19,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4909,
+            "y": -0.219,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 22.17,
+          "sim_dt_s": 1.15,
+          "ee_xyz": [
+            0.491,
+            -0.2194,
+            0.3195
+          ]
+        },
+        {
+          "i": 20,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4909,
+            "y": -0.219,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 23.33,
+          "sim_dt_s": 1.16,
+          "ee_xyz": [
+            0.491,
+            -0.2186,
+            0.0543
+          ]
+        },
+        {
+          "i": 21,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 24.33,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 22,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.4909,
+            "y": -0.219,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 25.52,
+          "sim_dt_s": 1.19,
+          "ee_xyz": [
+            0.4903,
+            -0.2196,
+            0.3203
+          ]
+        },
+        {
+          "i": 23,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 26.57,
+          "sim_dt_s": 1.05,
+          "ee_xyz": [
+            0.3487,
+            0.0004,
+            0.3194
+          ]
+        },
+        {
+          "i": 24,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.14500000000000002,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 27.38,
+          "sim_dt_s": 0.81,
+          "ee_xyz": [
+            0.3505,
+            0.0004,
+            0.1445
+          ]
+        },
+        {
+          "i": 25,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 28.38,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 26,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 29.2,
+          "sim_dt_s": 0.82,
+          "ee_xyz": [
+            0.3495,
+            -0.0006,
+            0.3204
+          ]
+        },
+        {
+          "i": 27,
+          "op": "wait",
+          "args": {
+            "seconds": 2.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 31.2,
+          "sim_dt_s": 2.0
+        },
+        {
+          "i": 28,
+          "op": "wait",
+          "args": {
+            "seconds": 1.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 32.2,
+          "sim_dt_s": 1.0
+        }
+      ]
+    }
+  ],
+  "command_log": [
+    {
+      "i": 0,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4269,
+        "y": -0.3329,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 2.06,
+      "sim_dt_s": 1.06,
+      "ee_xyz": [
+        0.4269,
+        -0.333,
+        0.3196
+      ]
+    },
+    {
+      "i": 1,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4269,
+        "y": -0.3329,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 3.39,
+      "sim_dt_s": 1.33,
+      "ee_xyz": [
+        0.4263,
+        -0.3324,
+        0.0546
+      ]
+    },
+    {
+      "i": 2,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 4.39,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 3,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4269,
+        "y": -0.3329,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 5.73,
+      "sim_dt_s": 1.34,
+      "ee_xyz": [
+        0.4263,
+        -0.3335,
+        0.3202
+      ]
+    },
+    {
+      "i": 4,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.05,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 6.97,
+      "sim_dt_s": 1.24,
+      "ee_xyz": [
+        0.3491,
+        -0.0496,
+        0.3194
+      ]
+    },
+    {
+      "i": 5,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.05,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 8.14,
+      "sim_dt_s": 1.17,
+      "ee_xyz": [
+        0.3495,
+        -0.0496,
+        0.0544
+      ]
+    },
+    {
+      "i": 6,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 9.14,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 7,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.05,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 10.34,
+      "sim_dt_s": 1.2,
+      "ee_xyz": [
+        0.3495,
+        -0.0505,
+        0.3204
+      ]
+    },
+    {
+      "i": 8,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.2,
+        "y": -0.35,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": false,
+      "info": "refused: no collision-free IK solution along the straight line to that pose (out of reach, or the other arm / the table is in the way); nothing moved",
+      "sim_time_s": 10.34,
+      "sim_dt_s": 0.0,
+      "ee_xyz": [
+        0.3495,
+        -0.0505,
+        0.3204
+      ]
+    },
+    {
+      "i": 9,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.3,
+        "y": -0.25,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 11.52,
+      "sim_dt_s": 1.18,
+      "ee_xyz": [
+        0.3002,
+        -0.2504,
+        0.3204
+      ]
+    },
+    {
+      "i": 10,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.4109,
+        "y": 0.2281,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 12.19,
+      "sim_dt_s": 0.67,
+      "ee_xyz": [
+        0.4112,
+        0.2289,
+        0.3196
+      ]
+    },
+    {
+      "i": 11,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.4109,
+        "y": 0.2281,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 13.47,
+      "sim_dt_s": 1.28,
+      "ee_xyz": [
+        0.4104,
+        0.2276,
+        0.0546
+      ]
+    },
+    {
+      "i": 12,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 14.47,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 13,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.4109,
+        "y": 0.2281,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 15.77,
+      "sim_dt_s": 1.3,
+      "ee_xyz": [
+        0.4103,
+        0.2287,
+        0.3202
+      ]
+    },
+    {
+      "i": 14,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.05,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 16.58,
+      "sim_dt_s": 0.81,
+      "ee_xyz": [
+        0.349,
+        0.0495,
+        0.3194
+      ]
+    },
+    {
+      "i": 15,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.05,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 17.75,
+      "sim_dt_s": 1.17,
+      "ee_xyz": [
+        0.3496,
+        0.0496,
+        0.0544
+      ]
+    },
+    {
+      "i": 16,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 18.75,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 17,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.05,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 19.95,
+      "sim_dt_s": 1.2,
+      "ee_xyz": [
+        0.3495,
+        0.0505,
+        0.3204
+      ]
+    },
+    {
+      "i": 18,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.2995,
+        "y": 0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 21.02,
+      "sim_dt_s": 1.07,
+      "ee_xyz": [
+        0.2997,
+        0.1998,
+        0.2999
+      ]
+    },
+    {
+      "i": 19,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4909,
+        "y": -0.219,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 22.17,
+      "sim_dt_s": 1.15,
+      "ee_xyz": [
+        0.491,
+        -0.2194,
+        0.3195
+      ]
+    },
+    {
+      "i": 20,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4909,
+        "y": -0.219,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 23.33,
+      "sim_dt_s": 1.16,
+      "ee_xyz": [
+        0.491,
+        -0.2186,
+        0.0543
+      ]
+    },
+    {
+      "i": 21,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 24.33,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 22,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.4909,
+        "y": -0.219,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 25.52,
+      "sim_dt_s": 1.19,
+      "ee_xyz": [
+        0.4903,
+        -0.2196,
+        0.3203
+      ]
+    },
+    {
+      "i": 23,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 26.57,
+      "sim_dt_s": 1.05,
+      "ee_xyz": [
+        0.3487,
+        0.0004,
+        0.3194
+      ]
+    },
+    {
+      "i": 24,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.14500000000000002,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 27.38,
+      "sim_dt_s": 0.81,
+      "ee_xyz": [
+        0.3505,
+        0.0004,
+        0.1445
+      ]
+    },
+    {
+      "i": 25,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 28.38,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 26,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 29.2,
+      "sim_dt_s": 0.82,
+      "ee_xyz": [
+        0.3495,
+        -0.0006,
+        0.3204
+      ]
+    },
+    {
+      "i": 27,
+      "op": "wait",
+      "args": {
+        "seconds": 2.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 31.2,
+      "sim_dt_s": 2.0
+    },
+    {
+      "i": 28,
+      "op": "wait",
+      "args": {
+        "seconds": 1.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 32.2,
+      "sim_dt_s": 1.0
+    }
+  ],
+  "system": "agent_code",
+  "seed": 26,
+  "starts": {
+    "cup_left": [
+      0.4269,
+      -0.3329
+    ],
+    "cup_right": [
+      0.4109,
+      0.2281
+    ],
+    "cup_top": [
+      0.4909,
+      -0.219
+    ]
+  },
+  "perception": "exact simulator poses"
+}
