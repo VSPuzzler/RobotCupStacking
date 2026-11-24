@@ -114,10 +114,14 @@ class SkillAuthor:
             raise DecisionError("Set OPENAI_API_KEY before generating skills")
         self.model, self.timeout, self.attempts = model, timeout, attempts
 
+    def prompt_for(self, task):
+        """The authoring prompt (a subclass may supply a different one)."""
+        return AUTHOR_PROMPT.format(vocabulary=json.dumps(vocabulary(), indent=1),
+                                    scene=json.dumps(task.to_dict(), indent=1))
+
     def generate(self, task):
         """Returns (validated library, generation log)."""
-        prompt = AUTHOR_PROMPT.format(vocabulary=json.dumps(vocabulary(), indent=1),
-                                      scene=json.dumps(task.to_dict(), indent=1))
+        prompt = self.prompt_for(task)
         messages = [{"role": "user", "content": prompt}]
         log = []
         for attempt in range(self.attempts):
@@ -140,8 +144,10 @@ class SkillAuthor:
                 continue
             log.append(entry)
             return library, log
-        raise DecisionError(f"Skill author produced no valid library in {self.attempts} attempts: "
-                            f"{log[-1].get('error')}")
+        error = DecisionError(f"Skill author produced no valid library in {self.attempts} attempts: "
+                              f"{log[-1].get('error')}")
+        error.log = log          # keeps the latency and token counts of the failed attempts
+        raise error
 
 
 def main():

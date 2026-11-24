@@ -60,14 +60,14 @@ def load_library(spec):
     return validate_library({**data, "source": data.get("source", "file")})
 
 
-def run(client, library, task, meshcat=None, max_decisions=60, verbose=True):
+def run(client, library, task, meshcat=None, max_decisions=60, verbose=True, task_text=None):
     if max_decisions <= 0:
         raise ValueError("max_decisions must be positive")
     wall0 = time.perf_counter()
     sim, prim = make_sim(task, meshcat)
     world = World(task, prim)
     sim.hold(1.0)
-    prompt = policy_prompt(task, library)
+    prompt = task_text or policy_prompt(task, library)     # task_text: an alternative selector prompt
     log, error, idle = [], None, 0
     for _ in range(max_decisions):
         if world.done:

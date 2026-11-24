@@ -91,6 +91,7 @@ class DecisionsClient:
             }],
         }
         response, latency = post_json("decisions", payload, self.api_key, self.timeout)
+        self.last_usage = response.get("usage") if isinstance(response, dict) else None   # token counts
         return parse_answer(response, options, latency)
 
 

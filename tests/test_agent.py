@@ -184,6 +184,137 @@ def test_summary_groups_trials_and_lists_failures(tmp_path):
     assert "2/3" in table(rows)
 
 
+# ---- seeded layouts and the three-system comparison --------------------------------------
+def test_seeded_starts_reproduce_the_original_study_layouts():
+    from cupstack.starts import MIN_SEP, STUDY_SEEDS, sample_starts, with_seed
+    task = get_task("pyramid3", gripper="pad")
+    assert len(STUDY_SEEDS) == 25 and with_seed(task, 0) is task and sample_starts(task, 0) == task.starts
+    seeded = with_seed(task, 1)
+    assert seeded.starts == {"cup_left": (0.4032, -0.3415), "cup_right": (0.4247, 0.3243),
+                             "cup_top": (0.5058, -0.1499)}          # as saved by the 25-seed study
+    assert seeded.to_dict()["cups"]["cup_top"]["start_xy"] == [0.5058, -0.1499]
+    assert task.starts["cup_top"] == (0.50, -0.25) and seeded.slots == task.slots   # only starts change
+    assert sample_starts(task, 5) == sample_starts(task, 5) != sample_starts(task, 6)
+    points = list(sample_starts(task, 9).values())
+    assert all(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 > MIN_SEP
+               for i, a in enumerate(points) for b in points[i + 1:])
+    with pytest.raises(ValueError):
+        sample_starts(get_task("pyramid6"), 3)
+
+
+class FakeAuthor:
+    def __init__(self, fail=False):
+        self.fail = fail
+
+    def prompt_for(self, task):
+        return "PROMPT"
+
+    def generate(self, task):
+        from cupstack.decisions import DecisionError
+        from cupstack.skills import HANDWRITTEN
+        usage = {"input_tokens": 2000, "output_tokens": 700, "output_tokens_details": {"reasoning_tokens": 300}}
+        log = [{"attempt": 0, "latency_s": 2.5, "response_id": "resp_a", "usage": usage}]
+        if self.fail:
+            error = DecisionError("Skill author produced no valid library in 3 attempts: bad")
+            error.log = [dict(log[0], error="bad")] * 3
+            raise error
+        return {"skills": HANDWRITTEN["skills"], "source": "generated", "model": "m"}, log
+
+
+class FakePicker:
+    """Deterministic selector (place > home > pick) that reports usage like DecisionsClient."""
+    model = "m"
+
+    def __init__(self):
+        self.task_texts = []
+
+    def next_action(self, observation, options, task_text=None):
+        from cupstack.decisions import Decision
+        self.task_texts.append(task_text)
+        key = sorted(options, key=lambda k: (not k.startswith("place"), not k.startswith("home"),
+                                             not k.startswith("pick"), k))[0]
+        self.last_usage = {"input_tokens": 500, "output_tokens": 0}
+        return Decision(key, 0.9, 0.5, {k: 0.9 if k == key else 0.1 / max(1, len(options) - 1)
+                                        for k in options}, 0.2, "resp_d")
+
+
+def test_library_is_authored_once_and_its_cost_is_kept_apart():
+    from cupstack.compare import author_library
+    task = get_task("pyramid3", gripper="pad")
+    record = author_library(task, "m", "none", author=FakeAuthor())
+    assert record["library"]["skills"] and record["error"] is None and record["prompt"] == "PROMPT"
+    assert record["creation_api"]["calls"] == 1 and record["creation_api"]["input_tokens"] == 2000
+    assert record["creation_api"]["output_tokens"] == 700 and record["creation_api"]["latency_total_s"] == 2.5
+    assert record["authored_on_starts"]["cup_top"] == [0.5, -0.25]       # the nominal layout
+    failed = author_library(task, "m", "none", author=FakeAuthor(fail=True))
+    assert failed["library"] is None and "no valid library" in failed["error"]
+    assert failed["creation_api"]["calls"] == 3 and failed["creation_api"]["input_tokens"] == 6000   # still counted
+    json.dumps(record, allow_nan=False)
+
+
+def test_no_hints_reaches_every_prompt_of_the_hierarchical_system():
+    from cupstack.compare import NoHintsAuthor, bare_vocabulary, selector_prompt
+    from cupstack.skill_agent import SkillAuthor
+    from cupstack.skill_stack import policy_prompt
+    from cupstack.skills import HANDWRITTEN
+    task = get_task("pyramid3", gripper="pad")
+    original = SkillAuthor(api_key="k").prompt_for(task)
+    bare = NoHintsAuthor(api_key="k").prompt_for(task)
+    for advice in ("0.004", "from above", "rise straight up", "supports are not filled", "horizontal travel",
+                   "vertical approach", "coincides with the grasp frame"):
+        assert advice in original and advice not in bare, advice
+    for fact in ("Fingers close along world x", "system interlock", '"move_linear"', '"safe_transit_z_m": 0.32',
+                 "as few, as reliable decisions as possible", '"slot_ready"'):
+        assert fact in bare, fact
+    assert "Refused if the horizontal distance exceeds 5 cm." in bare_vocabulary()["ops"]["move_linear"]["doc"]
+    hinted, plain = policy_prompt(task, HANDWRITTEN), selector_prompt(task, HANDWRITTEN, "none")
+    assert selector_prompt(task, HANDWRITTEN, "author") == hinted
+    for advice in ("Prefer skills", "Minimize the number of actions", "most progress", "can only be filled after",
+                   "wait only if"):
+        assert advice in hinted and advice not in plain, advice
+    assert task.description in plain and "pick: " in plain and "place: " in plain
+
+
+def test_hierarchical_run_reuses_a_library_and_meters_decisions_on_a_seeded_layout():
+    from cupstack.agent_summary import summarise as summarise_runs, table
+    from cupstack.compare import run_hierarchical, selector_prompt
+    from cupstack.skills import HANDWRITTEN
+    from cupstack.starts import with_seed
+    task = with_seed(get_task("pyramid3", gripper="pad"), 1)
+    picker = FakePicker()
+    out = run_hierarchical(task, HANDWRITTEN, "m", "none", verbose=False, client=picker)
+    assert out["success"] and out["stop_reason"] == "task_complete", (out["error"], out["slots"])
+    n = out["decision_count"]
+    assert out["api"] == {**out["api"], "calls": n, "input_tokens": 500 * n, "output_tokens": 0}
+    assert out["api"]["latency_total_s"] == pytest.approx(0.2 * n)
+    assert "setup_api" not in out                                   # authoring is not part of an episode
+    assert set(picker.task_texts) == {selector_prompt(task, HANDWRITTEN, "none")}
+    assert out["command_count"] > n and out["sim_time_acting_s"] < out["sim_time_s"]
+    out.update(condition="hierarchical", hints="none", model="m", _file="a")
+    rows, failures = summarise_runs([out])
+    assert rows[0]["success"] == "1/1" and rows[0]["setup_input_tokens_median"] is None and not failures
+    assert "setup" not in table(rows)                               # empty columns are not shown
+    json.dumps(out, allow_nan=False)
+
+
+def test_decisions_client_keeps_the_usage_the_api_returns():
+    from cupstack.decisions import DecisionsClient
+    body = {"id": "r", "usage": {"input_tokens": 321, "output_tokens": 0}, "answers": [{
+        "type": "choice", "name": "next_action", "choice": "a", "confidence": 0.7,
+        "probabilities": [{"value": "a", "probability": 0.8}, {"value": "b", "probability": 0.2}]}]}
+
+    class Reply:
+        def __enter__(self):
+            return io.StringIO(json.dumps(body))
+
+        def __exit__(self, *a):
+            pass
+    client = DecisionsClient(api_key="k")
+    with patch("cupstack.decisions.urlopen", side_effect=[Reply()]):
+        decision = client.next_action({"x": 1}, {"a": "first", "b": "second"})
+    assert decision.choice == "a" and client.last_usage == {"input_tokens": 321, "output_tokens": 0}
+
+
 # ---- full simulations -----------------------------------------------------------------
 def _cup_commands(task, arm, cup, slot):
     """A hand-written pick and place in raw commands: the interface is sufficient for the task."""
