@@ -180,3 +180,51 @@ Physics changes needed for the new tasks (the original `pyramid3` keeps the stoc
 - **IK jump limit**: Cartesian paths reject waypoint solutions that change any joint by more
   than 0.8 rad (a re-seeded IK solve could switch branches and whip the arm).
 - Slot occupancy requires the cup to be upright; `pyramid6` uses 4 cm base gaps.
+
+### Progress Update 4: paired latency / cost comparison (Nov 25)
+
+The claim this is set up to test: **the hierarchical skills policy matches the agent-only
+baselines on success at a fraction of the model latency and cost.** Success alone cannot
+separate them (the baselines already reach 92-96%), so success is reported with confidence
+intervals as a non-inferiority check, and latency and cost carry the argument.
+
+What is controlled (`cupstack/compare.py`):
+- **Same per-step model everywhere.** The agent baselines now default to `gpt-6-luna`, the
+  model the Decisions policy uses. The 50 earlier baseline runs in `results/agent_baseline/`
+  used `gpt-6-sol` and are kept as a reference, not as the comparison.
+- **Same scenes, paired by seed.** `task.randomize_starts` moves every cup up to 5 cm in x and y
+  from its nominal start, deterministically from (task, seed). Draws are rejected if cups
+  crowd each other or a slot, or if the plan arm cannot reach the grasp and transit poses (real
+  IK, other arm home). Seed `i` is the same scene for every condition.
+- **Interleaved order.** Seed 0 runs every condition, then seed 1, ..., so API latency drift
+  over a session affects all conditions alike. Finished episodes are skipped on rerun.
+- **One-time authoring counted separately.** The skill library is authored once (`gpt-6-sol`);
+  its tokens and latency are reported and amortised as a break-even episode count.
+- **Matched metrics.** Per call: latency (p50/p95). Per episode: model calls, API time, time to
+  first call, robot motion time, estimated episode time (motion + API time, since the sim pauses
+  during calls and real hardware would wait), fraction of the episode spent waiting, tokens.
+  Decisions calls now log `usage` when the API returns it; if it does not, token columns show
+  `0/n reported` rather than zeros.
+- **Statistics.** Wilson 95% CIs on success; exact McNemar on paired successes; per-seed
+  baseline/skills time ratios with bootstrap 95% CIs on the median; exact sign test on which
+  policy was faster.
+
+```sh
+python -m cupstack.compare preflight                            # 2 tiny live calls: is luna OK on both endpoints?
+python -m cupstack.compare seeds --task pyramid3 --seeds 0-24   # print the scenes (no API)
+python -m cupstack.compare run --task pyramid3 --seeds 0-24     # 25 x {skills, agent_direct, agent_code}
+python -m cupstack.compare run --task pyramid6 --seeds 0-24     # does the gap grow with task length?
+python -m cupstack.compare summary [--prices prices.json]       # summary.md / summary.json / comparison.png
+```
+
+Optional `prices.json` (USD per 1M tokens, plus a flat per-call fee if the endpoint bills per call):
+`{"gpt-6-luna": {"input": ..., "cached_input": ..., "output": ..., "per_call": ...}, "gpt-6-sol": {...}}`.
+Dollar columns and the cost break-even appear only when prices are given.
+
+Other options: `--hints author` gives the baselines the skill author's procedural advice
+(fairness check); `--library generated` uses the library authored for that task instead of
+the pyramid3 one; `--starts fixed` reproduces the original single start. Results go to
+`results/comparison/<task>/`.
+
+Not covered yet: observation noise, disturbances, and whether `p_choice` predicts failure.
+The last one needs failures to predict, which random starts alone may not produce.

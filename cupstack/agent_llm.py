@@ -63,7 +63,7 @@ def _retryable(exc):
 class ResponsesLLM:
     """`complete_json(prompt, schema_name, schema)` -> (reply dict, CallRecord)."""
 
-    def __init__(self, model="gpt-6-sol", api_key=None, timeout=180.0, retries=2,
+    def __init__(self, model="gpt-6-luna", api_key=None, timeout=180.0, retries=2,
                  reasoning_effort=None):
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
         if not self.api_key:

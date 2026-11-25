@@ -374,7 +374,8 @@ def main():
                     help="none: interface and scene only; author: add the skill author's physical advice")
     ap.add_argument("--gripper", default="pad", choices=("tip", "pad"),
                     help="pad matches the generalisation study (experiments.GRIPPER)")
-    ap.add_argument("--model", default="gpt-6-sol")
+    ap.add_argument("--model", default="gpt-6-luna",
+                    help="same model as the Decisions policy (decisions.DecisionsClient)")
     ap.add_argument("--reasoning-effort", help="passed to the API as reasoning.effort; default: the model's own")
     ap.add_argument("--timeout", type=float, default=180.0, help="seconds per API call")
     ap.add_argument("--max-turns", type=int, default=30, help="direct: maximum agent calls")
@@ -383,7 +384,7 @@ def main():
     ap.add_argument("--max-commands", type=int, default=Limits.max_commands)
     ap.add_argument("--max-sim-time", type=float, default=Limits.max_sim_time)
     ap.add_argument("--trial", type=int, default=0, help="index used in the default output name")
-    ap.add_argument("--out", help="result JSON; default results/agent_baseline/<task>__agent_<mode>__<hints>__t<trial>.json")
+    ap.add_argument("--out", help="result JSON; default results/agent_baseline/<task>__agent_<mode>__<hints>__<model>__t<trial>.json")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--html", help="write a self-contained Meshcat replay")
     ap.add_argument("--dry-run", action="store_true", help="print the first prompt and exit; no API call")
@@ -410,7 +411,7 @@ def main():
         path = Path(args.out) if args.out else None
     else:
         path = Path(args.out) if args.out else \
-            OUT / f"{task.name}__agent_{args.mode}__{args.hints}__t{args.trial}.json"
+            OUT / f"{task.name}__agent_{args.mode}__{args.hints}__{args.model}__t{args.trial}.json"
         if path.exists() and not args.overwrite:
             ap.error(f"{path} exists; choose another --trial / --out or pass --overwrite")
         load_env_key()
