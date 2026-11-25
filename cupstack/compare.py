@@ -454,6 +454,23 @@ def failure_list(runs):
     return [f"- {Path(r['_file']).name}: {r['metrics']['error']}" for r in runs if not r["metrics"]["success"]]
 
 
+def _plot_label(k, keys):
+    """Short multi-line tick label; shows only the fields that vary between groups."""
+    task, condition, var, model, starts, noise = k
+    short = {"skills": "skills", "agent_direct": "direct", "agent_code": "code"}.get(condition, condition)
+    lines = [short]
+    variant = Path(var).stem.replace("generated_", "lib:") if condition == "skills" else f"hints:{var}"
+    if len({x[2] for x in keys}) > 1:
+        lines.append(variant)
+    if len({x[3] for x in keys}) > 1:
+        lines.append(model.replace("gpt-6-", ""))
+    if len({x[5] for x in keys}) > 1 and noise:
+        lines.append(f"noise {noise * 1000:g} mm")
+    if len({x[0] for x in keys}) > 1:
+        lines.append(task)
+    return "\n".join(lines)
+
+
 def plot(runs, path):
     """Per-episode API time (log scale) and the estimated episode time split, per condition."""
     import matplotlib
@@ -461,11 +478,13 @@ def plot(runs, path):
     import matplotlib.pyplot as plt
     colors = {"skills": "#257de0", "agent_direct": "#f47230", "agent_code": "#00b894"}
     keys = sorted({_key(r) for r in runs}, key=lambda k: (k[0], CONDITIONS.index(k[1])
-                                                          if k[1] in CONDITIONS else 9, k[2]))
+                                                          if k[1] in CONDITIONS else 9,
+                                                          k[3] != MODEL, k[3], k[2] != "none", k[2], k[5]))
     if not keys:
         return None
-    labels = [f"{k[1]}\n{k[2]}" + (f"\n{k[0]}" if len({x[0] for x in keys}) > 1 else "") for k in keys]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2), constrained_layout=True)
+    labels = [_plot_label(k, keys) for k in keys]
+    width = max(11.0, 2 * 1.15 * len(keys) + 1.5)          # room for every tick label
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(width, 4.6), constrained_layout=True)
     rng = np.random.default_rng(0)
     for i, k in enumerate(keys):
         m = [r["metrics"] for r in runs if _key(r) == k]
@@ -480,8 +499,8 @@ def plot(runs, path):
         api = statistics.median(x["api_time_s"] for x in m)
         a2.bar(i, motion, width=0.6, color="#cccccc", edgecolor="white", linewidth=2)
         a2.bar(i, api, bottom=motion, width=0.6, color=c, edgecolor="white", linewidth=2)
-        a2.text(i, motion + api + 0.5, f"{api:.1f} s waiting", ha="center", va="bottom",
-                fontsize=8, color="#191919")
+        a2.text(i, motion + api + 0.5, f"{api:.1f} s\nwaiting", ha="center", va="bottom",
+                fontsize=7, color="#191919")
     for ax in (a1, a2):
         ax.set_xticks(range(len(keys)), labels, fontsize=8)
         ax.spines[["top", "right"]].set_visible(False)
@@ -489,6 +508,9 @@ def plot(runs, path):
         ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
         ax.set_axisbelow(True)
     a1.set_yscale("log")
+    from matplotlib.ticker import FuncFormatter, NullFormatter
+    a1.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    a1.yaxis.set_minor_formatter(NullFormatter())
     a1.set_ylabel("API time per episode (s, log)", color="#191919")
     a1.set_title("Model time per episode (bar = median, x = failed)", fontsize=10, loc="left")
     a2.set_ylabel("estimated episode time (s)", color="#191919")
