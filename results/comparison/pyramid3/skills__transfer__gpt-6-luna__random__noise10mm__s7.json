@@ -1,0 +1,1448 @@
+{
+  "success": true,
+  "slots": {
+    "s0_0": {
+      "cup": "cup_left",
+      "error_m": 0.004411216260979998,
+      "max_settle_error_m": 0.004411216260979998,
+      "pos": [
+        0.3483086198152711,
+        -0.05407407118846643,
+        0.04499756624802999
+      ]
+    },
+    "s0_1": {
+      "cup": "cup_top",
+      "error_m": 0.0102807594621224,
+      "max_settle_error_m": 0.0102807594621224,
+      "pos": [
+        0.3494646210027104,
+        0.0602668095911055,
+        0.044997704947797326
+      ]
+    },
+    "s1_0": {
+      "cup": "cup_right",
+      "error_m": 0.001801178647960633,
+      "max_settle_error_m": 0.001801178647960633,
+      "pos": [
+        0.35010912299755326,
+        -0.0017978174095300687,
+        0.13498624299215406
+      ]
+    }
+  },
+  "task": "pyramid3",
+  "policy": "skills",
+  "library_source": "file:generated_pyramid3.json",
+  "error": null,
+  "sim_time_s": 27.23000000000004,
+  "wall_time_s": 36.71948199899998,
+  "decision_count": 3,
+  "skill_decisions": 3,
+  "general_decisions": 0,
+  "mean_options": 4.0,
+  "api_latency_median_s": 0.27652397800011386,
+  "library": {
+    "skills": [
+      {
+        "name": "place_free_cup",
+        "description": "Pick up a free cup and place it in a ready, matching slot.",
+        "params": [
+          {
+            "name": "arm",
+            "type": "arm"
+          },
+          {
+            "name": "cup",
+            "type": "cup"
+          },
+          {
+            "name": "slot",
+            "type": "slot"
+          }
+        ],
+        "preconditions": [
+          "at_home(arm)",
+          "other_arm_home(arm)",
+          "hand_empty(arm)",
+          "cup_free(cup)",
+          "slot_empty(slot)",
+          "slot_ready(slot)",
+          "fits(cup, slot)",
+          "reachable(arm, cup)",
+          "reachable(arm, slot)"
+        ],
+        "steps": [
+          {
+            "op": "move_to",
+            "arm": "arm",
+            "target": "cup",
+            "point": "grasp",
+            "dz": 0.06
+          },
+          {
+            "op": "move_linear",
+            "arm": "arm",
+            "target": "cup",
+            "point": "grasp",
+            "dz": 0.0
+          },
+          {
+            "op": "grasp",
+            "arm": "arm",
+            "target": "cup"
+          },
+          {
+            "op": "move_to",
+            "arm": "arm",
+            "target": "slot",
+            "point": "grasp",
+            "dz": 0.06
+          },
+          {
+            "op": "move_linear",
+            "arm": "arm",
+            "target": "slot",
+            "point": "grasp",
+            "dz": 0.004
+          },
+          {
+            "op": "release",
+            "arm": "arm"
+          },
+          {
+            "op": "move_delta",
+            "arm": "arm",
+            "dx": 0.0,
+            "dy": 0.0,
+            "dz": 0.06
+          },
+          {
+            "op": "home",
+            "arm": "arm"
+          }
+        ]
+      }
+    ],
+    "rationale": "One guarded pick-and-place skill completes each cup in one decision. It approaches from above, releases just above the seat, rises vertically, then parks the arm. Slot readiness and size matching filter infeasible placements.",
+    "source": "file:generated_pyramid3.json",
+    "model": "gpt-6-sol"
+  },
+  "decision_log": [
+    {
+      "observation": {
+        "sim_time_s": 1.0,
+        "task": "Build a 3-cup pyramid: two base cups side by side, one cup on top.",
+        "cups": {
+          "cup_left": {
+            "xyz": [
+              0.3672,
+              -0.306,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          },
+          "cup_right": {
+            "xyz": [
+              0.3342,
+              0.2485,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          },
+          "cup_top": {
+            "xyz": [
+              0.505,
+              -0.2563,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          }
+        },
+        "slots": {
+          "s0_0": {
+            "xyz": [
+              0.35,
+              -0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": null,
+            "ready": true
+          },
+          "s0_1": {
+            "xyz": [
+              0.35,
+              0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": null,
+            "ready": true
+          },
+          "s1_0": {
+            "xyz": [
+              0.35,
+              0.0,
+              0.135
+            ],
+            "size": "standard",
+            "supports": [
+              "s0_0",
+              "s0_1"
+            ],
+            "occupant": null,
+            "ready": false
+          }
+        },
+        "arms": {
+          "left": {
+            "ee_xyz": [
+              0.2995,
+              -0.1996,
+              0.2995
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          },
+          "right": {
+            "ee_xyz": [
+              0.2995,
+              0.1996,
+              0.2995
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          }
+        },
+        "slots_remaining": 3,
+        "history": []
+      },
+      "options": {
+        "place_free_cup(left,cup_left,s0_0)": {
+          "key": "place_free_cup(left,cup_left,s0_0)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "left",
+            "cup": "cup_left",
+            "slot": "s0_0"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=left, cup=cup_left, slot=s0_0]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(left,cup_left,s0_1)": {
+          "key": "place_free_cup(left,cup_left,s0_1)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "left",
+            "cup": "cup_left",
+            "slot": "s0_1"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=left, cup=cup_left, slot=s0_1]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(left,cup_top,s0_0)": {
+          "key": "place_free_cup(left,cup_top,s0_0)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "left",
+            "cup": "cup_top",
+            "slot": "s0_0"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=left, cup=cup_top, slot=s0_0]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(left,cup_top,s0_1)": {
+          "key": "place_free_cup(left,cup_top,s0_1)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "left",
+            "cup": "cup_top",
+            "slot": "s0_1"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=left, cup=cup_top, slot=s0_1]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(right,cup_right,s0_0)": {
+          "key": "place_free_cup(right,cup_right,s0_0)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "right",
+            "cup": "cup_right",
+            "slot": "s0_0"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=right, cup=cup_right, slot=s0_0]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(right,cup_right,s0_1)": {
+          "key": "place_free_cup(right,cup_right,s0_1)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "right",
+            "cup": "cup_right",
+            "slot": "s0_1"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=right, cup=cup_right, slot=s0_1]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "wait": {
+          "key": "wait",
+          "kind": "general",
+          "name": "wait",
+          "binding": {},
+          "description": "Hold 0.1 s and re-measure the scene.",
+          "steps": []
+        }
+      },
+      "choice": "place_free_cup(left,cup_left,s0_0)",
+      "p_choice": 0.84,
+      "api_confidence": 0.81,
+      "probabilities": {
+        "place_free_cup(left,cup_left,s0_0)": 0.84,
+        "place_free_cup(left,cup_left,s0_1)": 0.02,
+        "place_free_cup(left,cup_top,s0_0)": 0.02,
+        "place_free_cup(left,cup_top,s0_1)": 0.01,
+        "place_free_cup(right,cup_right,s0_0)": 0.1,
+        "place_free_cup(right,cup_right,s0_1)": 0.01,
+        "wait": 0.0
+      },
+      "api_latency_s": 0.27652397800011386,
+      "response_id": null,
+      "usage": {
+        "input_tokens": 1004,
+        "input_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        },
+        "output_tokens": 0,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 1004
+      },
+      "kind": "skill",
+      "skill": "place_free_cup",
+      "binding": {
+        "arm": "left",
+        "cup": "cup_left",
+        "slot": "s0_0"
+      },
+      "decision_to_action_s": 0.27665837799941073,
+      "result": {
+        "name": "place_free_cup(left,cup_left,s0_0)",
+        "ok": true,
+        "sim_time": 7.720000000000001,
+        "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_delta(+0.000,+0.000,+0.060) > park"
+      },
+      "ok": true,
+      "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+    },
+    {
+      "observation": {
+        "sim_time_s": 8.72,
+        "task": "Build a 3-cup pyramid: two base cups side by side, one cup on top.",
+        "cups": {
+          "cup_left": {
+            "xyz": [
+              0.3675,
+              -0.0503,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": "s0_0",
+            "upright": true
+          },
+          "cup_right": {
+            "xyz": [
+              0.3369,
+              0.2655,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          },
+          "cup_top": {
+            "xyz": [
+              0.4982,
+              -0.2675,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          }
+        },
+        "slots": {
+          "s0_0": {
+            "xyz": [
+              0.35,
+              -0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": "cup_left",
+            "ready": true
+          },
+          "s0_1": {
+            "xyz": [
+              0.35,
+              0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": null,
+            "ready": true
+          },
+          "s1_0": {
+            "xyz": [
+              0.35,
+              0.0,
+              0.135
+            ],
+            "size": "standard",
+            "supports": [
+              "s0_0",
+              "s0_1"
+            ],
+            "occupant": null,
+            "ready": false
+          }
+        },
+        "arms": {
+          "left": {
+            "ee_xyz": [
+              0.2996,
+              -0.2001,
+              0.3001
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          },
+          "right": {
+            "ee_xyz": [
+              0.2995,
+              0.1996,
+              0.2995
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          }
+        },
+        "slots_remaining": 2,
+        "history": [
+          {
+            "choice": "place_free_cup(left,cup_left,s0_0)",
+            "ok": true,
+            "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+          }
+        ]
+      },
+      "options": {
+        "place_free_cup(left,cup_top,s0_1)": {
+          "key": "place_free_cup(left,cup_top,s0_1)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "left",
+            "cup": "cup_top",
+            "slot": "s0_1"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=left, cup=cup_top, slot=s0_1]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "place_free_cup(right,cup_right,s0_1)": {
+          "key": "place_free_cup(right,cup_right,s0_1)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "right",
+            "cup": "cup_right",
+            "slot": "s0_1"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=right, cup=cup_right, slot=s0_1]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "wait": {
+          "key": "wait",
+          "kind": "general",
+          "name": "wait",
+          "binding": {},
+          "description": "Hold 0.1 s and re-measure the scene.",
+          "steps": []
+        }
+      },
+      "choice": "place_free_cup(left,cup_top,s0_1)",
+      "p_choice": 0.54,
+      "api_confidence": 0.31,
+      "probabilities": {
+        "place_free_cup(left,cup_top,s0_1)": 0.54,
+        "place_free_cup(right,cup_right,s0_1)": 0.45,
+        "wait": 0.01
+      },
+      "api_latency_s": 0.5004656019991671,
+      "response_id": null,
+      "usage": {
+        "input_tokens": 906,
+        "input_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        },
+        "output_tokens": 0,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 906
+      },
+      "kind": "skill",
+      "skill": "place_free_cup",
+      "binding": {
+        "arm": "left",
+        "cup": "cup_top",
+        "slot": "s0_1"
+      },
+      "decision_to_action_s": 0.5006080500006647,
+      "result": {
+        "name": "place_free_cup(left,cup_top,s0_1)",
+        "ok": true,
+        "sim_time": 8.130000000000004,
+        "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_delta(+0.000,+0.000,+0.060) > park"
+      },
+      "ok": true,
+      "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+    },
+    {
+      "observation": {
+        "sim_time_s": 16.85,
+        "task": "Build a 3-cup pyramid: two base cups side by side, one cup on top.",
+        "cups": {
+          "cup_left": {
+            "xyz": [
+              0.3427,
+              -0.0589,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": "s0_0",
+            "upright": true
+          },
+          "cup_right": {
+            "xyz": [
+              0.335,
+              0.254,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": null,
+            "upright": true
+          },
+          "cup_top": {
+            "xyz": [
+              0.3526,
+              0.0548,
+              0.045
+            ],
+            "size": "standard",
+            "radius_m": 0.04,
+            "height_m": 0.09,
+            "held_by": null,
+            "in_slot": "s0_1",
+            "upright": true
+          }
+        },
+        "slots": {
+          "s0_0": {
+            "xyz": [
+              0.35,
+              -0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": "cup_left",
+            "ready": true
+          },
+          "s0_1": {
+            "xyz": [
+              0.35,
+              0.05,
+              0.045
+            ],
+            "size": "standard",
+            "supports": [],
+            "occupant": "cup_top",
+            "ready": true
+          },
+          "s1_0": {
+            "xyz": [
+              0.35,
+              0.0,
+              0.135
+            ],
+            "size": "standard",
+            "supports": [
+              "s0_0",
+              "s0_1"
+            ],
+            "occupant": null,
+            "ready": true
+          }
+        },
+        "arms": {
+          "left": {
+            "ee_xyz": [
+              0.2996,
+              -0.2003,
+              0.2999
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          },
+          "right": {
+            "ee_xyz": [
+              0.2995,
+              0.1996,
+              0.2995
+            ],
+            "at_home": true,
+            "holding": null,
+            "finger_width_m": 0.1
+          }
+        },
+        "slots_remaining": 1,
+        "history": [
+          {
+            "choice": "place_free_cup(left,cup_left,s0_0)",
+            "ok": true,
+            "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+          },
+          {
+            "choice": "place_free_cup(left,cup_top,s0_1)",
+            "ok": true,
+            "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+          }
+        ]
+      },
+      "options": {
+        "place_free_cup(right,cup_right,s1_0)": {
+          "key": "place_free_cup(right,cup_right,s1_0)",
+          "kind": "skill",
+          "name": "place_free_cup",
+          "binding": {
+            "arm": "right",
+            "cup": "cup_right",
+            "slot": "s1_0"
+          },
+          "description": "Pick up a free cup and place it in a ready, matching slot. [arm=right, cup=cup_right, slot=s1_0]",
+          "steps": [
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "cup",
+              "point": "grasp",
+              "dz": 0.0
+            },
+            {
+              "op": "grasp",
+              "arm": "arm",
+              "target": "cup"
+            },
+            {
+              "op": "move_to",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.06
+            },
+            {
+              "op": "move_linear",
+              "arm": "arm",
+              "target": "slot",
+              "point": "grasp",
+              "dz": 0.004
+            },
+            {
+              "op": "release",
+              "arm": "arm"
+            },
+            {
+              "op": "move_delta",
+              "arm": "arm",
+              "dx": 0.0,
+              "dy": 0.0,
+              "dz": 0.06
+            },
+            {
+              "op": "home",
+              "arm": "arm"
+            }
+          ]
+        },
+        "wait": {
+          "key": "wait",
+          "kind": "general",
+          "name": "wait",
+          "binding": {},
+          "description": "Hold 0.1 s and re-measure the scene.",
+          "steps": []
+        }
+      },
+      "choice": "place_free_cup(right,cup_right,s1_0)",
+      "p_choice": 0.89,
+      "api_confidence": 0.78,
+      "probabilities": {
+        "place_free_cup(right,cup_right,s1_0)": 0.89,
+        "wait": 0.11
+      },
+      "api_latency_s": 0.19178656100029912,
+      "response_id": null,
+      "usage": {
+        "input_tokens": 941,
+        "input_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0
+        },
+        "output_tokens": 0,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 941
+      },
+      "kind": "skill",
+      "skill": "place_free_cup",
+      "binding": {
+        "arm": "right",
+        "cup": "cup_right",
+        "slot": "s1_0"
+      },
+      "decision_to_action_s": 0.19191475299976446,
+      "result": {
+        "name": "place_free_cup(right,cup_right,s1_0)",
+        "ok": true,
+        "sim_time": 7.379999999999992,
+        "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_delta(+0.000,+0.000,+0.060) > park"
+      },
+      "ok": true,
+      "info": "approach:rise > approach:translate > approach:descend > move_linear(cup.grasp+0.000) > grasp > approach:rise > approach:translate > approach:descend > move_linear(slot.grasp+0.004) > release > move_de"
+    }
+  ],
+  "primitive_log": [
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.25,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.52,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.7599999999999998,
+      "info": ""
+    },
+    {
+      "name": "move_linear(cup.grasp+0.000)",
+      "ok": true,
+      "sim_time": 0.4299999999999997,
+      "info": ""
+    },
+    {
+      "name": "grasp",
+      "ok": true,
+      "sim_time": 1.0,
+      "info": "finger width 68.3 mm"
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.9200000000000004,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.8300000000000001,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.7000000000000002,
+      "info": ""
+    },
+    {
+      "name": "move_linear(slot.grasp+0.004)",
+      "ok": true,
+      "sim_time": 0.34000000000000075,
+      "info": ""
+    },
+    {
+      "name": "release",
+      "ok": true,
+      "sim_time": 0.7999999999999998,
+      "info": ""
+    },
+    {
+      "name": "move_delta(+0.000,+0.000,+0.060)",
+      "ok": true,
+      "sim_time": 0.3700000000000001,
+      "info": ""
+    },
+    {
+      "name": "park",
+      "ok": true,
+      "sim_time": 0.7999999999999998,
+      "info": ""
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.20000000000000107,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.7300000000000004,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.7000000000000011,
+      "info": ""
+    },
+    {
+      "name": "move_linear(cup.grasp+0.000)",
+      "ok": true,
+      "sim_time": 0.3600000000000012,
+      "info": ""
+    },
+    {
+      "name": "grasp",
+      "ok": true,
+      "sim_time": 1.0,
+      "info": "finger width 68.1 mm"
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.8499999999999996,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 1.0700000000000003,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.7000000000000011,
+      "info": ""
+    },
+    {
+      "name": "move_linear(slot.grasp+0.004)",
+      "ok": true,
+      "sim_time": 0.3100000000000005,
+      "info": ""
+    },
+    {
+      "name": "release",
+      "ok": true,
+      "sim_time": 0.8000000000000007,
+      "info": ""
+    },
+    {
+      "name": "move_delta(+0.000,+0.000,+0.060)",
+      "ok": true,
+      "sim_time": 0.40000000000000036,
+      "info": ""
+    },
+    {
+      "name": "park",
+      "ok": true,
+      "sim_time": 1.009999999999998,
+      "info": ""
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.25,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.34999999999999787,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.759999999999998,
+      "info": ""
+    },
+    {
+      "name": "move_linear(cup.grasp+0.000)",
+      "ok": true,
+      "sim_time": 0.4299999999999997,
+      "info": ""
+    },
+    {
+      "name": "grasp",
+      "ok": true,
+      "sim_time": 1.0,
+      "info": "finger width 68.2 mm"
+    },
+    {
+      "name": "approach:rise",
+      "ok": true,
+      "sim_time": 0.9199999999999982,
+      "info": ""
+    },
+    {
+      "name": "approach:translate",
+      "ok": true,
+      "sim_time": 0.9299999999999997,
+      "info": ""
+    },
+    {
+      "name": "approach:descend",
+      "ok": true,
+      "sim_time": 0.4499999999999993,
+      "info": ""
+    },
+    {
+      "name": "move_linear(slot.grasp+0.004)",
+      "ok": true,
+      "sim_time": 0.33999999999999986,
+      "info": ""
+    },
+    {
+      "name": "release",
+      "ok": true,
+      "sim_time": 0.8000000000000007,
+      "info": ""
+    },
+    {
+      "name": "move_delta(+0.000,+0.000,+0.060)",
+      "ok": true,
+      "sim_time": 0.35999999999999943,
+      "info": ""
+    },
+    {
+      "name": "park",
+      "ok": true,
+      "sim_time": 0.7899999999999991,
+      "info": ""
+    }
+  ],
+  "authoring": {
+    "library": "generated_pyramid3.json",
+    "model": "gpt-6-sol",
+    "attempts": 1,
+    "latency_s": 9.8887,
+    "input_tokens": 2284,
+    "cached_input_tokens": 0,
+    "cache_write_tokens": 2281,
+    "output_tokens": 992,
+    "reasoning_tokens": 542
+  },
+  "metrics": {
+    "success": true,
+    "error": null,
+    "calls": 3,
+    "api_time_s": 0.9688,
+    "call_latencies_s": [
+      0.2765,
+      0.5005,
+      0.1918
+    ],
+    "first_call_s": 0.2765,
+    "robot_motion_s": 23.23,
+    "episode_time_s": 24.199,
+    "waiting_fraction": 0.04,
+    "tokens": {
+      "input_tokens": 2851,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 0,
+      "output_tokens": 0,
+      "reasoning_tokens": 0
+    }
+  },
+  "comparison": {
+    "task": "pyramid3",
+    "condition": "skills",
+    "variant": "transfer",
+    "model": "gpt-6-luna",
+    "starts": "random",
+    "seed": 7,
+    "obs_noise": 0.01,
+    "start_xy": {
+      "cup_left": [
+        0.3614,
+        -0.3102
+      ],
+      "cup_right": [
+        0.335,
+        0.2525
+      ],
+      "cup_top": [
+        0.4986,
+        -0.2576
+      ]
+    }
+  }
+}
