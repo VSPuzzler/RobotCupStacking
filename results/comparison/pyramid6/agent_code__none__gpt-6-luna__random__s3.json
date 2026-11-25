@@ -1,0 +1,2325 @@
+{
+  "success": true,
+  "slots": {
+    "s0_0": {
+      "cup": "cup_0",
+      "error_m": 0.0005331501940228836,
+      "max_settle_error_m": 0.0005331501940228836,
+      "pos": [
+        0.34947000301132447,
+        -0.12005785084813439,
+        0.044997633409274124
+      ]
+    },
+    "s0_1": {
+      "cup": "cup_1",
+      "error_m": 0.00026389480328123594,
+      "max_settle_error_m": 0.00026389480328123594,
+      "pos": [
+        0.35024977443794186,
+        -8.503482208961822e-05,
+        0.0449952802137925
+      ]
+    },
+    "s0_2": {
+      "cup": "cup_3",
+      "error_m": 0.0005082069215195763,
+      "max_settle_error_m": 0.0005082069215195763,
+      "pos": [
+        0.3494939685617846,
+        0.12004691320909708,
+        0.04499763157641001
+      ]
+    },
+    "s1_0": {
+      "cup": "cup_2",
+      "error_m": 0.0004613305030321382,
+      "max_settle_error_m": 0.0004613305030321382,
+      "pos": [
+        0.3504379426556163,
+        -0.06014344824841972,
+        0.13497867716142406
+      ]
+    },
+    "s1_1": {
+      "cup": "cup_4",
+      "error_m": 0.00042991795252799976,
+      "max_settle_error_m": 0.00042991795252799976,
+      "pos": [
+        0.3504216900769914,
+        0.0600809117401658,
+        0.13497854737367687
+      ]
+    },
+    "s2_0": {
+      "cup": "cup_5",
+      "error_m": 0.0005051407443553076,
+      "max_settle_error_m": 0.0005051407443553076,
+      "pos": [
+        0.35050249488743435,
+        3.446401601216253e-05,
+        0.22496155144592483
+      ]
+    }
+  },
+  "task": "pyramid6",
+  "policy": "agent",
+  "condition": "agent_code",
+  "mode": "code",
+  "hints": "none",
+  "model": "gpt-6-luna",
+  "gripper": "pad",
+  "stop_reason": "task_complete",
+  "error": null,
+  "sim_time_s": 65.68999999999988,
+  "sim_time_acting_s": 61.689999999999955,
+  "wall_time_s": 203.38731297100003,
+  "decision_count": 1,
+  "command_count": 56,
+  "commands_failed": 0,
+  "api": {
+    "calls": 1,
+    "models": [
+      "gpt-6-luna"
+    ],
+    "input_tokens": 2388,
+    "cached_input_tokens": 0,
+    "cache_write_tokens": 2385,
+    "output_tokens": 2075,
+    "reasoning_tokens": 1494,
+    "latency_total_s": 13.4532,
+    "latency_median_s": 13.4532,
+    "latency_max_s": 13.4532
+  },
+  "config": {
+    "max_turns": 30,
+    "max_commands_per_turn": 12,
+    "max_replans": 3,
+    "max_commands": 200,
+    "max_sim_time": 240.0,
+    "reasoning_effort": null
+  },
+  "prompt_prefix": "You control a two-arm robot in a physics simulation and must complete a manipulation task by commanding the robot directly. There are no built-in skills: you decide every motion.\n\nWorld and robot\n- World frame in metres, z up. The table top is the plane z = 0.\n- Arm \"left\" is mounted at (0, -0.5, 0) and arm \"right\" at (0, +0.5, 0); they face each other across the table.\n- Each arm ends in a parallel-jaw gripper that always points straight down. The point you command is the arm's grasp frame: the midpoint between the two fingertips.\n- yaw is the hand's rotation about the vertical axis in radians. With the default yaw (left: pi, right: 0) the fingers close along the world x axis.\n- Finger separation ranges from 0.10 m (fully open) to 0 (closed). Both hands start open.\n- Home grasp-frame positions, where the arms start: left [0.2995, -0.1996, 0.2995], right [0.2995, 0.1996, 0.2995].\n\nCommands\n- move_ee(arm, x, y, z, yaw=None, speed=0.3): move the arm's grasp frame in a straight line to (x, y, z). speed is a fraction (0.05 to 1.0) of the joint speed limits. Before moving, a planner solves inverse kinematics along the whole line and checks collisions between the two arms, between an arm and the table, and of an arm with itself. It does NOT know about cups: the robot can hit, push or topple them. If no valid path exists the command is refused (ok = false) and nothing moves. Only one arm moves at a time; the other holds still where it is and is an obstacle.\n- set_gripper(arm, width): command the finger separation (0 to 0.10 m) and wait 1 s. The fingers are force-limited and stop on contact. Returns the measured separation as finger_width_m.\n- wait(seconds): hold still for up to 2 s.\nEvery command returns ok and info. ok means the command was executed, not that it achieved anything useful.\nLimits per episode: 200 commands and 240 simulated seconds.\nWorkspace box for the grasp frame: x in [0.0, 0.85], y in [-0.75, 0.75], z in [0.0, 0.8].\n\nScene data\n- cups: radius_m, height_m, size (class), start_xy. A cup's position is always its centre. grasp_offset_above_centre_m is the height above the cup's centre at which the grasp frame must be for the fingers to pinch that cup.\n- slots: xyz is where a cup's centre must end up; size is the cup class the slot takes; supports are the slots whose cups this slot's cup rests on.\n- safe_transit_z_m is a grasp-frame height at which a carried cup clears every cup that can be standing below it while the task is unfinished.\n- In the state, held_by / holding / in_slot / occupant / ready / at_home and all positions are measured from the simulator.\n\nGoal\nBuild a 6-cup pyramid: three base cups, two in the middle row, one on top. The task is complete when every slot holds an upright cup of its size class with the cup's centre within 0.02 m of the slot's xyz and no hand is holding a cup; this must still be true 3 s later.\n\nHow you act\nReply with JSON containing note (brief working notes) and code: a Python program that is run once, starting from the current state.\n- Predefined names: robot (robot.move_ee, robot.set_gripper and robot.wait with the signatures above, and robot.get_state(), which returns the current measured state as a dict in the format shown under \"Current state\"), scene (the dict shown under \"Scene\") and math.\n- No imports, classes, with-statements or names starting with an underscore. Available builtins: abs, all, any, bool, dict, enumerate, filter, float, int, isinstance, len, list, map, max, min, range, repr, reversed, round, set, sorted, str, sum, tuple, zip, Exception, ArithmeticError, IndexError, KeyError, RuntimeError, TypeError, ValueError, ZeroDivisionError, print.\n- Commands return dicts and never raise; check result[\"ok\"]. Raise an exception to stop early.\n- print() output (first 4000 characters) is shown to you afterwards.\nWhen the program ends, raises or is stopped by a limit and the task is not complete, you are called again with your program, its outcome and the new state, and should write a program that continues from there. You can write at most 4 programs in total.\n\nScene\n{\"name\":\"pyramid6\",\"description\":\"Build a 6-cup pyramid: three base cups, two in the middle row, one on top.\",\"cups\":{\"cup_0\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.3608,-0.3238]},\"cup_1\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.472,-0.2855]},\"cup_2\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.5761,-0.1519]},\"cup_3\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.379,0.2609]},\"cup_4\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.5044,0.2484]},\"cup_5\":{\"radius_m\":0.04,\"height_m\":0.09,\"mass_kg\":0.1,\"size\":\"standard\",\"grasp_offset_above_centre_m\":0.01,\"start_xy\":[0.598,0.1439]}},\"slots\":{\"s0_0\":{\"xyz\":[0.35,-0.12,0.045],\"size\":\"standard\",\"supports\":[]},\"s0_1\":{\"xyz\":[0.35,0.0,0.045],\"size\":\"standard\",\"supports\":[]},\"s0_2\":{\"xyz\":[0.35,0.12,0.045],\"size\":\"standard\",\"supports\":[]},\"s1_0\":{\"xyz\":[0.35,-0.06,0.135],\"size\":\"standard\",\"supports\":[\"s0_0\",\"s0_1\"]},\"s1_1\":{\"xyz\":[0.35,0.06,0.135],\"size\":\"standard\",\"supports\":[\"s0_1\",\"s0_2\"]},\"s2_0\":{\"xyz\":[0.35,0.0,0.22499999999999998],\"size\":\"standard\",\"supports\":[\"s1_0\",\"s1_1\"]}},\"placement_tolerance_m\":0.02,\"safe_transit_z_m\":0.32,\"gripper\":\"pad\"}\n",
+  "decision_log": [
+    {
+      "turn": 0,
+      "attempt": 0,
+      "kind": "program",
+      "prompt": "\nCurrent state\n{\"sim_time_s\":1.0,\"task\":\"Build a 6-cup pyramid: three base cups, two in the middle row, one on top.\",\"cups\":{\"cup_0\":{\"xyz\":[0.3608,-0.3238,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_1\":{\"xyz\":[0.472,-0.2855,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_2\":{\"xyz\":[0.5761,-0.1519,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_3\":{\"xyz\":[0.379,0.2609,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_4\":{\"xyz\":[0.5044,0.2484,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true},\"cup_5\":{\"xyz\":[0.598,0.1439,0.045],\"size\":\"standard\",\"radius_m\":0.04,\"height_m\":0.09,\"held_by\":null,\"in_slot\":null,\"upright\":true}},\"slots\":{\"s0_0\":{\"xyz\":[0.35,-0.12,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s0_1\":{\"xyz\":[0.35,0.0,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s0_2\":{\"xyz\":[0.35,0.12,0.045],\"size\":\"standard\",\"supports\":[],\"occupant\":null,\"ready\":true},\"s1_0\":{\"xyz\":[0.35,-0.06,0.135],\"size\":\"standard\",\"supports\":[\"s0_0\",\"s0_1\"],\"occupant\":null,\"ready\":false},\"s1_1\":{\"xyz\":[0.35,0.06,0.135],\"size\":\"standard\",\"supports\":[\"s0_1\",\"s0_2\"],\"occupant\":null,\"ready\":false},\"s2_0\":{\"xyz\":[0.35,0.0,0.22499999999999998],\"size\":\"standard\",\"supports\":[\"s1_0\",\"s1_1\"],\"occupant\":null,\"ready\":false}},\"arms\":{\"left\":{\"ee_xyz\":[0.2995,-0.1996,0.2995],\"at_home\":true,\"holding\":null,\"finger_width_m\":0.1},\"right\":{\"ee_xyz\":[0.2995,0.1996,0.2995],\"at_home\":true,\"holding\":null,\"finger_width_m\":0.1}},\"slots_remaining\":6}\nCommand history (0 so far)\nYour previous note\n(none: this is your first call)\nCalls left after this one: 3\n",
+      "reply": {
+        "note": "Place the three base cups first, then the middle row, then the top cup. Use the left arm for the negative/central side and the right arm for the positive side; carry each cup at the scene's safe transit height and return the arm home after placement.",
+        "code": "def command(result):\n    if not result[\"ok\"]:\n        raise RuntimeError(str(result))\n\ndef place(arm, cup, slot):\n    state = robot.get_state()\n    source = state[\"cups\"][cup][\"xyz\"]\n    target = scene[\"slots\"][slot][\"xyz\"]\n    offset = scene[\"cups\"][cup][\"grasp_offset_above_centre_m\"]\n    transit = scene[\"safe_transit_z_m\"]\n    command(robot.move_ee(arm, source[0], source[1], transit))\n    command(robot.move_ee(arm, source[0], source[1], source[2] + offset))\n    command(robot.set_gripper(arm, 0.0))\n    command(robot.move_ee(arm, source[0], source[1], transit))\n    command(robot.move_ee(arm, target[0], target[1], transit))\n    command(robot.move_ee(arm, target[0], target[1], target[2] + offset))\n    command(robot.set_gripper(arm, 0.10))\n    command(robot.move_ee(arm, target[0], target[1], transit))\n    home = [0.2995, -0.1996, 0.2995] if arm == \"left\" else [0.2995, 0.1996, 0.2995]\n    command(robot.move_ee(arm, home[0], home[1], home[2]))\n\nplace(\"left\", \"cup_0\", \"s0_0\")\nplace(\"right\", \"cup_3\", \"s0_2\")\nplace(\"left\", \"cup_1\", \"s0_1\")\nplace(\"left\", \"cup_2\", \"s1_0\")\nplace(\"right\", \"cup_4\", \"s1_1\")\nplace(\"right\", \"cup_5\", \"s2_0\")\nrobot.wait(2.0)\nrobot.wait(1.0)\nstate = robot.get_state()\nprint({\"sim_time_s\": state[\"sim_time_s\"], \"slots\": state[\"slots\"], \"arms\": state[\"arms\"]})"
+      },
+      "model": "gpt-6-luna",
+      "api_latency_s": 13.453150183000162,
+      "attempts": 1,
+      "response_id": "resp_061ca9890faf6b8d006b0753a95c7887d19eab365d2510e09d",
+      "input_tokens": 2388,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 2385,
+      "output_tokens": 2075,
+      "reasoning_tokens": 1494,
+      "usage": {
+        "input_tokens": 2388,
+        "input_tokens_details": {
+          "cache_write_tokens": 2385,
+          "cache_write_tokens_details": {
+            "ttl_12h_tokens": 0,
+            "ttl_30m_tokens": 2385
+          },
+          "cached_tokens": 0
+        },
+        "output_tokens": 2075,
+        "output_tokens_details": {
+          "reasoning_tokens": 1494
+        },
+        "total_tokens": 4463
+      },
+      "program": {
+        "completed": true,
+        "error": null,
+        "stopped": null,
+        "stdout": "{'sim_time_s': 62.69, 'slots': {'s0_0': {'xyz': [0.35, -0.12, 0.045], 'size': 'standard', 'supports': [], 'occupant': 'cup_0', 'ready': True}, 's0_1': {'xyz': [0.35, 0.0, 0.045], 'size': 'standard', 'supports': [], 'occupant': 'cup_1', 'ready': True}, 's0_2': {'xyz': [0.35, 0.12, 0.045], 'size': 'standard', 'supports': [], 'occupant': 'cup_3', 'ready': True}, 's1_0': {'xyz': [0.35, -0.06, 0.135], 'size': 'standard', 'supports': ['s0_0', 's0_1'], 'occupant': 'cup_2', 'ready': True}, 's1_1': {'xyz': [0.35, 0.06, 0.135], 'size': 'standard', 'supports': ['s0_1', 's0_2'], 'occupant': 'cup_4', 'ready': True}, 's2_0': {'xyz': [0.35, 0.0, 0.22499999999999998], 'size': 'standard', 'supports': ['s1_0', 's1_1'], 'occupant': 'cup_5', 'ready': True}}, 'arms': {'left': {'ee_xyz': [0.3, -0.1991, 0.3], 'at_home': True, 'holding': None, 'finger_width_m': 0.1}, 'right': {'ee_xyz': [0.3, 0.1991, 0.3], 'at_home': True, 'holding': None, 'finger_width_m': 0.1}}}\n"
+      },
+      "results": [
+        {
+          "i": 0,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.3608,
+            "y": -0.3238,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 1.77,
+          "sim_dt_s": 0.77,
+          "ee_xyz": [
+            0.3606,
+            -0.324,
+            0.3202
+          ]
+        },
+        {
+          "i": 1,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.3608,
+            "y": -0.3238,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 3.24,
+          "sim_dt_s": 1.47,
+          "ee_xyz": [
+            0.3603,
+            -0.3234,
+            0.0547
+          ]
+        },
+        {
+          "i": 2,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 4.24,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 3,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.3608,
+            "y": -0.3238,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 5.71,
+          "sim_dt_s": 1.47,
+          "ee_xyz": [
+            0.3609,
+            -0.3244,
+            0.3202
+          ]
+        },
+        {
+          "i": 4,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.12,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 6.58,
+          "sim_dt_s": 0.87,
+          "ee_xyz": [
+            0.3493,
+            -0.1195,
+            0.3193
+          ]
+        },
+        {
+          "i": 5,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.12,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 7.82,
+          "sim_dt_s": 1.24,
+          "ee_xyz": [
+            0.3495,
+            -0.1196,
+            0.0545
+          ]
+        },
+        {
+          "i": 6,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 8.82,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 7,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.12,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 10.09,
+          "sim_dt_s": 1.27,
+          "ee_xyz": [
+            0.3495,
+            -0.1205,
+            0.3204
+          ]
+        },
+        {
+          "i": 8,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.2995,
+            "y": -0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 10.8,
+          "sim_dt_s": 0.71,
+          "ee_xyz": [
+            0.2996,
+            -0.1996,
+            0.2998
+          ]
+        },
+        {
+          "i": 9,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.379,
+            "y": 0.2609,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 11.44,
+          "sim_dt_s": 0.64,
+          "ee_xyz": [
+            0.3791,
+            0.2609,
+            0.3197
+          ]
+        },
+        {
+          "i": 10,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.379,
+            "y": 0.2609,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 12.8,
+          "sim_dt_s": 1.36,
+          "ee_xyz": [
+            0.3785,
+            0.2605,
+            0.0546
+          ]
+        },
+        {
+          "i": 11,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 13.8,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 12,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.379,
+            "y": 0.2609,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 15.17,
+          "sim_dt_s": 1.37,
+          "ee_xyz": [
+            0.3784,
+            0.2615,
+            0.3202
+          ]
+        },
+        {
+          "i": 13,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.12,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 15.81,
+          "sim_dt_s": 0.64,
+          "ee_xyz": [
+            0.3491,
+            0.1194,
+            0.3194
+          ]
+        },
+        {
+          "i": 14,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.12,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 17.05,
+          "sim_dt_s": 1.24,
+          "ee_xyz": [
+            0.3495,
+            0.1196,
+            0.0545
+          ]
+        },
+        {
+          "i": 15,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 18.05,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 16,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.12,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 19.32,
+          "sim_dt_s": 1.27,
+          "ee_xyz": [
+            0.3495,
+            0.1205,
+            0.3204
+          ]
+        },
+        {
+          "i": 17,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.2995,
+            "y": 0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 20.03,
+          "sim_dt_s": 0.71,
+          "ee_xyz": [
+            0.2996,
+            0.1996,
+            0.2998
+          ]
+        },
+        {
+          "i": 18,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.472,
+            "y": -0.2855,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 21.02,
+          "sim_dt_s": 0.99,
+          "ee_xyz": [
+            0.4723,
+            -0.2855,
+            0.3196
+          ]
+        },
+        {
+          "i": 19,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.472,
+            "y": -0.2855,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 22.25,
+          "sim_dt_s": 1.23,
+          "ee_xyz": [
+            0.4714,
+            -0.2851,
+            0.0545
+          ]
+        },
+        {
+          "i": 20,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 23.25,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 21,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.472,
+            "y": -0.2855,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 24.5,
+          "sim_dt_s": 1.25,
+          "ee_xyz": [
+            0.4714,
+            -0.2861,
+            0.3203
+          ]
+        },
+        {
+          "i": 22,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 25.77,
+          "sim_dt_s": 1.27,
+          "ee_xyz": [
+            0.349,
+            0.0004,
+            0.3194
+          ]
+        },
+        {
+          "i": 23,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 26.9,
+          "sim_dt_s": 1.13,
+          "ee_xyz": [
+            0.3502,
+            0.0004,
+            0.0543
+          ]
+        },
+        {
+          "i": 24,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 27.9,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 25,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 29.05,
+          "sim_dt_s": 1.15,
+          "ee_xyz": [
+            0.3495,
+            -0.0006,
+            0.3204
+          ]
+        },
+        {
+          "i": 26,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.2995,
+            "y": -0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 30.43,
+          "sim_dt_s": 1.38,
+          "ee_xyz": [
+            0.2998,
+            -0.1998,
+            0.2999
+          ]
+        },
+        {
+          "i": 27,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.5761,
+            "y": -0.1519,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 32.4,
+          "sim_dt_s": 1.97,
+          "ee_xyz": [
+            0.5759,
+            -0.1524,
+            0.3195
+          ]
+        },
+        {
+          "i": 28,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.5761,
+            "y": -0.1519,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 33.49,
+          "sim_dt_s": 1.09,
+          "ee_xyz": [
+            0.5766,
+            -0.1515,
+            0.054
+          ]
+        },
+        {
+          "i": 29,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 34.49,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 30,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.5761,
+            "y": -0.1519,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 35.6,
+          "sim_dt_s": 1.11,
+          "ee_xyz": [
+            0.5755,
+            -0.1525,
+            0.3203
+          ]
+        },
+        {
+          "i": 31,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.06,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 36.73,
+          "sim_dt_s": 1.13,
+          "ee_xyz": [
+            0.3494,
+            -0.0592,
+            0.3204
+          ]
+        },
+        {
+          "i": 32,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.06,
+            "z": 0.14500000000000002,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 37.61,
+          "sim_dt_s": 0.88,
+          "ee_xyz": [
+            0.3505,
+            -0.0596,
+            0.1446
+          ]
+        },
+        {
+          "i": 33,
+          "op": "set_gripper",
+          "args": {
+            "arm": "left",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 38.61,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 34,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.35,
+            "y": -0.06,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 39.45,
+          "sim_dt_s": 0.84,
+          "ee_xyz": [
+            0.3495,
+            -0.0606,
+            0.3204
+          ]
+        },
+        {
+          "i": 35,
+          "op": "move_ee",
+          "args": {
+            "arm": "left",
+            "x": 0.2995,
+            "y": -0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 40.47,
+          "sim_dt_s": 1.02,
+          "ee_xyz": [
+            0.2997,
+            -0.1998,
+            0.2999
+          ]
+        },
+        {
+          "i": 36,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.5044,
+            "y": 0.2484,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 41.57,
+          "sim_dt_s": 1.1,
+          "ee_xyz": [
+            0.5046,
+            0.2491,
+            0.3195
+          ]
+        },
+        {
+          "i": 37,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.5044,
+            "y": 0.2484,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 42.74,
+          "sim_dt_s": 1.17,
+          "ee_xyz": [
+            0.5046,
+            0.2479,
+            0.0544
+          ]
+        },
+        {
+          "i": 38,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 43.74,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 39,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.5044,
+            "y": 0.2484,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 44.93,
+          "sim_dt_s": 1.19,
+          "ee_xyz": [
+            0.5038,
+            0.249,
+            0.3203
+          ]
+        },
+        {
+          "i": 40,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.06,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 45.97,
+          "sim_dt_s": 1.04,
+          "ee_xyz": [
+            0.3497,
+            0.0597,
+            0.3194
+          ]
+        },
+        {
+          "i": 41,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.06,
+            "z": 0.14500000000000002,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 46.82,
+          "sim_dt_s": 0.85,
+          "ee_xyz": [
+            0.3505,
+            0.0596,
+            0.1446
+          ]
+        },
+        {
+          "i": 42,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 47.82,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 43,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.06,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 48.67,
+          "sim_dt_s": 0.85,
+          "ee_xyz": [
+            0.3495,
+            0.0606,
+            0.3204
+          ]
+        },
+        {
+          "i": 44,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.2995,
+            "y": 0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 49.69,
+          "sim_dt_s": 1.02,
+          "ee_xyz": [
+            0.2997,
+            0.1998,
+            0.2999
+          ]
+        },
+        {
+          "i": 45,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.598,
+            "y": 0.1439,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 51.93,
+          "sim_dt_s": 2.24,
+          "ee_xyz": [
+            0.5978,
+            0.1444,
+            0.3195
+          ]
+        },
+        {
+          "i": 46,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.598,
+            "y": 0.1439,
+            "z": 0.055,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 53.02,
+          "sim_dt_s": 1.09,
+          "ee_xyz": [
+            0.5985,
+            0.1435,
+            0.0539
+          ]
+        },
+        {
+          "i": 47,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 54.02,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.0682
+        },
+        {
+          "i": 48,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.598,
+            "y": 0.1439,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 55.14,
+          "sim_dt_s": 1.12,
+          "ee_xyz": [
+            0.5974,
+            0.1444,
+            0.3202
+          ]
+        },
+        {
+          "i": 49,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 56.33,
+          "sim_dt_s": 1.19,
+          "ee_xyz": [
+            0.3494,
+            -0.001,
+            0.3204
+          ]
+        },
+        {
+          "i": 50,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.235,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 56.84,
+          "sim_dt_s": 0.51,
+          "ee_xyz": [
+            0.3505,
+            -0.0004,
+            0.2347
+          ]
+        },
+        {
+          "i": 51,
+          "op": "set_gripper",
+          "args": {
+            "arm": "right",
+            "width": 0.1
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 57.84,
+          "sim_dt_s": 1.0,
+          "finger_width_m": 0.1
+        },
+        {
+          "i": 52,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.35,
+            "y": 0.0,
+            "z": 0.32,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 58.31,
+          "sim_dt_s": 0.47,
+          "ee_xyz": [
+            0.3495,
+            0.0005,
+            0.3204
+          ]
+        },
+        {
+          "i": 53,
+          "op": "move_ee",
+          "args": {
+            "arm": "right",
+            "x": 0.2995,
+            "y": 0.1996,
+            "z": 0.2995,
+            "yaw": null,
+            "speed": 0.3
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 59.69,
+          "sim_dt_s": 1.38,
+          "ee_xyz": [
+            0.2998,
+            0.1998,
+            0.2999
+          ]
+        },
+        {
+          "i": 54,
+          "op": "wait",
+          "args": {
+            "seconds": 2.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 61.69,
+          "sim_dt_s": 2.0
+        },
+        {
+          "i": 55,
+          "op": "wait",
+          "args": {
+            "seconds": 1.0
+          },
+          "ok": true,
+          "info": "",
+          "sim_time_s": 62.69,
+          "sim_dt_s": 1.0
+        }
+      ]
+    }
+  ],
+  "command_log": [
+    {
+      "i": 0,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.3608,
+        "y": -0.3238,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 1.77,
+      "sim_dt_s": 0.77,
+      "ee_xyz": [
+        0.3606,
+        -0.324,
+        0.3202
+      ]
+    },
+    {
+      "i": 1,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.3608,
+        "y": -0.3238,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 3.24,
+      "sim_dt_s": 1.47,
+      "ee_xyz": [
+        0.3603,
+        -0.3234,
+        0.0547
+      ]
+    },
+    {
+      "i": 2,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 4.24,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 3,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.3608,
+        "y": -0.3238,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 5.71,
+      "sim_dt_s": 1.47,
+      "ee_xyz": [
+        0.3609,
+        -0.3244,
+        0.3202
+      ]
+    },
+    {
+      "i": 4,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.12,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 6.58,
+      "sim_dt_s": 0.87,
+      "ee_xyz": [
+        0.3493,
+        -0.1195,
+        0.3193
+      ]
+    },
+    {
+      "i": 5,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.12,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 7.82,
+      "sim_dt_s": 1.24,
+      "ee_xyz": [
+        0.3495,
+        -0.1196,
+        0.0545
+      ]
+    },
+    {
+      "i": 6,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 8.82,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 7,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.12,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 10.09,
+      "sim_dt_s": 1.27,
+      "ee_xyz": [
+        0.3495,
+        -0.1205,
+        0.3204
+      ]
+    },
+    {
+      "i": 8,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.2995,
+        "y": -0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 10.8,
+      "sim_dt_s": 0.71,
+      "ee_xyz": [
+        0.2996,
+        -0.1996,
+        0.2998
+      ]
+    },
+    {
+      "i": 9,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.379,
+        "y": 0.2609,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 11.44,
+      "sim_dt_s": 0.64,
+      "ee_xyz": [
+        0.3791,
+        0.2609,
+        0.3197
+      ]
+    },
+    {
+      "i": 10,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.379,
+        "y": 0.2609,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 12.8,
+      "sim_dt_s": 1.36,
+      "ee_xyz": [
+        0.3785,
+        0.2605,
+        0.0546
+      ]
+    },
+    {
+      "i": 11,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 13.8,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 12,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.379,
+        "y": 0.2609,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 15.17,
+      "sim_dt_s": 1.37,
+      "ee_xyz": [
+        0.3784,
+        0.2615,
+        0.3202
+      ]
+    },
+    {
+      "i": 13,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.12,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 15.81,
+      "sim_dt_s": 0.64,
+      "ee_xyz": [
+        0.3491,
+        0.1194,
+        0.3194
+      ]
+    },
+    {
+      "i": 14,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.12,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 17.05,
+      "sim_dt_s": 1.24,
+      "ee_xyz": [
+        0.3495,
+        0.1196,
+        0.0545
+      ]
+    },
+    {
+      "i": 15,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 18.05,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 16,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.12,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 19.32,
+      "sim_dt_s": 1.27,
+      "ee_xyz": [
+        0.3495,
+        0.1205,
+        0.3204
+      ]
+    },
+    {
+      "i": 17,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.2995,
+        "y": 0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 20.03,
+      "sim_dt_s": 0.71,
+      "ee_xyz": [
+        0.2996,
+        0.1996,
+        0.2998
+      ]
+    },
+    {
+      "i": 18,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.472,
+        "y": -0.2855,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 21.02,
+      "sim_dt_s": 0.99,
+      "ee_xyz": [
+        0.4723,
+        -0.2855,
+        0.3196
+      ]
+    },
+    {
+      "i": 19,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.472,
+        "y": -0.2855,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 22.25,
+      "sim_dt_s": 1.23,
+      "ee_xyz": [
+        0.4714,
+        -0.2851,
+        0.0545
+      ]
+    },
+    {
+      "i": 20,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 23.25,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 21,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.472,
+        "y": -0.2855,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 24.5,
+      "sim_dt_s": 1.25,
+      "ee_xyz": [
+        0.4714,
+        -0.2861,
+        0.3203
+      ]
+    },
+    {
+      "i": 22,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 25.77,
+      "sim_dt_s": 1.27,
+      "ee_xyz": [
+        0.349,
+        0.0004,
+        0.3194
+      ]
+    },
+    {
+      "i": 23,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 26.9,
+      "sim_dt_s": 1.13,
+      "ee_xyz": [
+        0.3502,
+        0.0004,
+        0.0543
+      ]
+    },
+    {
+      "i": 24,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 27.9,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 25,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 29.05,
+      "sim_dt_s": 1.15,
+      "ee_xyz": [
+        0.3495,
+        -0.0006,
+        0.3204
+      ]
+    },
+    {
+      "i": 26,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.2995,
+        "y": -0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 30.43,
+      "sim_dt_s": 1.38,
+      "ee_xyz": [
+        0.2998,
+        -0.1998,
+        0.2999
+      ]
+    },
+    {
+      "i": 27,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.5761,
+        "y": -0.1519,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 32.4,
+      "sim_dt_s": 1.97,
+      "ee_xyz": [
+        0.5759,
+        -0.1524,
+        0.3195
+      ]
+    },
+    {
+      "i": 28,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.5761,
+        "y": -0.1519,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 33.49,
+      "sim_dt_s": 1.09,
+      "ee_xyz": [
+        0.5766,
+        -0.1515,
+        0.054
+      ]
+    },
+    {
+      "i": 29,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 34.49,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 30,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.5761,
+        "y": -0.1519,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 35.6,
+      "sim_dt_s": 1.11,
+      "ee_xyz": [
+        0.5755,
+        -0.1525,
+        0.3203
+      ]
+    },
+    {
+      "i": 31,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.06,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 36.73,
+      "sim_dt_s": 1.13,
+      "ee_xyz": [
+        0.3494,
+        -0.0592,
+        0.3204
+      ]
+    },
+    {
+      "i": 32,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.06,
+        "z": 0.14500000000000002,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 37.61,
+      "sim_dt_s": 0.88,
+      "ee_xyz": [
+        0.3505,
+        -0.0596,
+        0.1446
+      ]
+    },
+    {
+      "i": 33,
+      "op": "set_gripper",
+      "args": {
+        "arm": "left",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 38.61,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 34,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.35,
+        "y": -0.06,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 39.45,
+      "sim_dt_s": 0.84,
+      "ee_xyz": [
+        0.3495,
+        -0.0606,
+        0.3204
+      ]
+    },
+    {
+      "i": 35,
+      "op": "move_ee",
+      "args": {
+        "arm": "left",
+        "x": 0.2995,
+        "y": -0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 40.47,
+      "sim_dt_s": 1.02,
+      "ee_xyz": [
+        0.2997,
+        -0.1998,
+        0.2999
+      ]
+    },
+    {
+      "i": 36,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.5044,
+        "y": 0.2484,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 41.57,
+      "sim_dt_s": 1.1,
+      "ee_xyz": [
+        0.5046,
+        0.2491,
+        0.3195
+      ]
+    },
+    {
+      "i": 37,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.5044,
+        "y": 0.2484,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 42.74,
+      "sim_dt_s": 1.17,
+      "ee_xyz": [
+        0.5046,
+        0.2479,
+        0.0544
+      ]
+    },
+    {
+      "i": 38,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 43.74,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 39,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.5044,
+        "y": 0.2484,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 44.93,
+      "sim_dt_s": 1.19,
+      "ee_xyz": [
+        0.5038,
+        0.249,
+        0.3203
+      ]
+    },
+    {
+      "i": 40,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.06,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 45.97,
+      "sim_dt_s": 1.04,
+      "ee_xyz": [
+        0.3497,
+        0.0597,
+        0.3194
+      ]
+    },
+    {
+      "i": 41,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.06,
+        "z": 0.14500000000000002,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 46.82,
+      "sim_dt_s": 0.85,
+      "ee_xyz": [
+        0.3505,
+        0.0596,
+        0.1446
+      ]
+    },
+    {
+      "i": 42,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 47.82,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 43,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.06,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 48.67,
+      "sim_dt_s": 0.85,
+      "ee_xyz": [
+        0.3495,
+        0.0606,
+        0.3204
+      ]
+    },
+    {
+      "i": 44,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.2995,
+        "y": 0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 49.69,
+      "sim_dt_s": 1.02,
+      "ee_xyz": [
+        0.2997,
+        0.1998,
+        0.2999
+      ]
+    },
+    {
+      "i": 45,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.598,
+        "y": 0.1439,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 51.93,
+      "sim_dt_s": 2.24,
+      "ee_xyz": [
+        0.5978,
+        0.1444,
+        0.3195
+      ]
+    },
+    {
+      "i": 46,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.598,
+        "y": 0.1439,
+        "z": 0.055,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 53.02,
+      "sim_dt_s": 1.09,
+      "ee_xyz": [
+        0.5985,
+        0.1435,
+        0.0539
+      ]
+    },
+    {
+      "i": 47,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 54.02,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.0682
+    },
+    {
+      "i": 48,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.598,
+        "y": 0.1439,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 55.14,
+      "sim_dt_s": 1.12,
+      "ee_xyz": [
+        0.5974,
+        0.1444,
+        0.3202
+      ]
+    },
+    {
+      "i": 49,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 56.33,
+      "sim_dt_s": 1.19,
+      "ee_xyz": [
+        0.3494,
+        -0.001,
+        0.3204
+      ]
+    },
+    {
+      "i": 50,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.235,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 56.84,
+      "sim_dt_s": 0.51,
+      "ee_xyz": [
+        0.3505,
+        -0.0004,
+        0.2347
+      ]
+    },
+    {
+      "i": 51,
+      "op": "set_gripper",
+      "args": {
+        "arm": "right",
+        "width": 0.1
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 57.84,
+      "sim_dt_s": 1.0,
+      "finger_width_m": 0.1
+    },
+    {
+      "i": 52,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.35,
+        "y": 0.0,
+        "z": 0.32,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 58.31,
+      "sim_dt_s": 0.47,
+      "ee_xyz": [
+        0.3495,
+        0.0005,
+        0.3204
+      ]
+    },
+    {
+      "i": 53,
+      "op": "move_ee",
+      "args": {
+        "arm": "right",
+        "x": 0.2995,
+        "y": 0.1996,
+        "z": 0.2995,
+        "yaw": null,
+        "speed": 0.3
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 59.69,
+      "sim_dt_s": 1.38,
+      "ee_xyz": [
+        0.2998,
+        0.1998,
+        0.2999
+      ]
+    },
+    {
+      "i": 54,
+      "op": "wait",
+      "args": {
+        "seconds": 2.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 61.69,
+      "sim_dt_s": 2.0
+    },
+    {
+      "i": 55,
+      "op": "wait",
+      "args": {
+        "seconds": 1.0
+      },
+      "ok": true,
+      "info": "",
+      "sim_time_s": 62.69,
+      "sim_dt_s": 1.0
+    }
+  ],
+  "metrics": {
+    "success": true,
+    "error": null,
+    "calls": 1,
+    "api_time_s": 13.4532,
+    "call_latencies_s": [
+      13.4532
+    ],
+    "first_call_s": 13.4532,
+    "robot_motion_s": 61.69,
+    "episode_time_s": 75.143,
+    "waiting_fraction": 0.179,
+    "tokens": {
+      "input_tokens": 2388,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 2385,
+      "output_tokens": 2075,
+      "reasoning_tokens": 1494
+    }
+  },
+  "comparison": {
+    "task": "pyramid6",
+    "condition": "agent_code",
+    "variant": "none",
+    "model": "gpt-6-luna",
+    "starts": "random",
+    "seed": 3,
+    "obs_noise": 0.0,
+    "start_xy": {
+      "cup_0": [
+        0.3608,
+        -0.3238
+      ],
+      "cup_1": [
+        0.472,
+        -0.2855
+      ],
+      "cup_2": [
+        0.5761,
+        -0.1519
+      ],
+      "cup_3": [
+        0.379,
+        0.2609
+      ],
+      "cup_4": [
+        0.5044,
+        0.2484
+      ],
+      "cup_5": [
+        0.598,
+        0.1439
+      ]
+    }
+  }
+}
