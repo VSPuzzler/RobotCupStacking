@@ -1,0 +1,513 @@
+{
+  "groups": [
+    {
+      "task": "pyramid3",
+      "condition": "skills",
+      "variant": "transfer",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 3.0,
+      "call_latency_p50_s": 0.216,
+      "call_latency_p95_s": 0.712,
+      "api_time_median_s": 0.9,
+      "api_time_iqr_s": [
+        0.68,
+        1.12
+      ],
+      "first_call_median_s": 0.3,
+      "robot_motion_median_s": 22.8,
+      "episode_time_median_s": 23.7,
+      "waiting_fraction_median": 0.037,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 2851.0,
+      "output_tokens_median": 0.0,
+      "tokens_per_success": 2852.0,
+      "cost_median_usd": 0.00029,
+      "cost_per_success_usd": 0.00029,
+      "authoring": {
+        "library": "generated_pyramid3.json",
+        "model": "gpt-6-sol",
+        "attempts": 1,
+        "latency_s": 9.8887,
+        "input_tokens": 2284,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 2281,
+        "output_tokens": 992,
+        "reasoning_tokens": 542
+      },
+      "authoring_cost_usd": 0.01563
+    },
+    {
+      "task": "pyramid3",
+      "condition": "skills",
+      "variant": "transfer",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.005,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 3.0,
+      "call_latency_p50_s": 0.258,
+      "call_latency_p95_s": 0.51,
+      "api_time_median_s": 0.86,
+      "api_time_iqr_s": [
+        0.71,
+        1.02
+      ],
+      "first_call_median_s": 0.28,
+      "robot_motion_median_s": 22.9,
+      "episode_time_median_s": 23.8,
+      "waiting_fraction_median": 0.036,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 2851.0,
+      "output_tokens_median": 0.0,
+      "tokens_per_success": 2851.0,
+      "cost_median_usd": 0.00029,
+      "cost_per_success_usd": 0.00029,
+      "authoring": {
+        "library": "generated_pyramid3.json",
+        "model": "gpt-6-sol",
+        "attempts": 1,
+        "latency_s": 9.8887,
+        "input_tokens": 2284,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 2281,
+        "output_tokens": 992,
+        "reasoning_tokens": 542
+      },
+      "authoring_cost_usd": 0.01563
+    },
+    {
+      "task": "pyramid3",
+      "condition": "skills",
+      "variant": "transfer",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.01,
+      "n": 25,
+      "successes": 21,
+      "success_rate": 0.84,
+      "success_ci95": [
+        0.653,
+        0.936
+      ],
+      "calls_median": 3.0,
+      "call_latency_p50_s": 0.194,
+      "call_latency_p95_s": 0.491,
+      "api_time_median_s": 0.9,
+      "api_time_iqr_s": [
+        0.63,
+        1.05
+      ],
+      "first_call_median_s": 0.27,
+      "robot_motion_median_s": 23.1,
+      "episode_time_median_s": 23.8,
+      "waiting_fraction_median": 0.034,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 2852.0,
+      "output_tokens_median": 0.0,
+      "tokens_per_success": 3936.0,
+      "cost_median_usd": 0.00029,
+      "cost_per_success_usd": 0.00039,
+      "authoring": {
+        "library": "generated_pyramid3.json",
+        "model": "gpt-6-sol",
+        "attempts": 1,
+        "latency_s": 9.8887,
+        "input_tokens": 2284,
+        "cached_input_tokens": 0,
+        "cache_write_tokens": 2281,
+        "output_tokens": 992,
+        "reasoning_tokens": 542
+      },
+      "authoring_cost_usd": 0.01563
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_direct",
+      "variant": "author",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 3.0,
+      "call_latency_p50_s": 5.223,
+      "call_latency_p95_s": 8.879,
+      "api_time_median_s": 15.52,
+      "api_time_iqr_s": [
+        14.22,
+        18.26
+      ],
+      "first_call_median_s": 5.88,
+      "robot_motion_median_s": 29.4,
+      "episode_time_median_s": 45.2,
+      "waiting_fraction_median": 0.341,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 7459.0,
+      "output_tokens_median": 2023.0,
+      "tokens_per_success": 9649.0,
+      "cost_median_usd": 0.00194,
+      "cost_per_success_usd": 0.00197
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_direct",
+      "variant": "none",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 22,
+      "success_rate": 0.88,
+      "success_ci95": [
+        0.7,
+        0.958
+      ],
+      "calls_median": 7.0,
+      "call_latency_p50_s": 6.034,
+      "call_latency_p95_s": 10.879,
+      "api_time_median_s": 39.03,
+      "api_time_iqr_s": [
+        31.83,
+        109.42
+      ],
+      "first_call_median_s": 6.79,
+      "robot_motion_median_s": 39.7,
+      "episode_time_median_s": 76.3,
+      "waiting_fraction_median": 0.522,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 18018.0,
+      "output_tokens_median": 4639.0,
+      "tokens_per_success": 52364.0,
+      "cost_median_usd": 0.00459,
+      "cost_per_success_usd": 0.01006
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_direct",
+      "variant": "none",
+      "model": "gpt-6-sol",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 3.0,
+      "call_latency_p50_s": 4.288,
+      "call_latency_p95_s": 5.792,
+      "api_time_median_s": 13.62,
+      "api_time_iqr_s": [
+        13.14,
+        15.22
+      ],
+      "first_call_median_s": 4.12,
+      "robot_motion_median_s": 36.4,
+      "episode_time_median_s": 51.6,
+      "waiting_fraction_median": 0.287,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 6783.0,
+      "output_tokens_median": 1814.0,
+      "tokens_per_success": 9328.0,
+      "cost_median_usd": 0.03505,
+      "cost_per_success_usd": 0.03717
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_code",
+      "variant": "author",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 1.0,
+      "call_latency_p50_s": 12.124,
+      "call_latency_p95_s": 16.643,
+      "api_time_median_s": 12.35,
+      "api_time_iqr_s": [
+        11.45,
+        15.18
+      ],
+      "first_call_median_s": 12.29,
+      "robot_motion_median_s": 30.0,
+      "episode_time_median_s": 42.0,
+      "waiting_fraction_median": 0.303,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 2006.0,
+      "output_tokens_median": 1816.0,
+      "tokens_per_success": 4377.0,
+      "cost_median_usd": 0.00116,
+      "cost_per_success_usd": 0.0013
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_code",
+      "variant": "none",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 24,
+      "success_rate": 0.96,
+      "success_ci95": [
+        0.805,
+        0.993
+      ],
+      "calls_median": 1.0,
+      "call_latency_p50_s": 12.903,
+      "call_latency_p95_s": 19.44,
+      "api_time_median_s": 14.99,
+      "api_time_iqr_s": [
+        12.43,
+        17.24
+      ],
+      "first_call_median_s": 12.89,
+      "robot_motion_median_s": 32.9,
+      "episode_time_median_s": 48.1,
+      "waiting_fraction_median": 0.297,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 1818.0,
+      "output_tokens_median": 1958.0,
+      "tokens_per_success": 5833.0,
+      "cost_median_usd": 0.00121,
+      "cost_per_success_usd": 0.00173
+    },
+    {
+      "task": "pyramid3",
+      "condition": "agent_code",
+      "variant": "none",
+      "model": "gpt-6-sol",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 25,
+      "success_rate": 1.0,
+      "success_ci95": [
+        0.867,
+        1.0
+      ],
+      "calls_median": 1.0,
+      "call_latency_p50_s": 8.912,
+      "call_latency_p95_s": 12.351,
+      "api_time_median_s": 9.87,
+      "api_time_iqr_s": [
+        8.91,
+        13.63
+      ],
+      "first_call_median_s": 9.26,
+      "robot_motion_median_s": 43.7,
+      "episode_time_median_s": 54.9,
+      "waiting_fraction_median": 0.196,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 1818.0,
+      "output_tokens_median": 1235.0,
+      "tokens_per_success": 4162.0,
+      "cost_median_usd": 0.01689,
+      "cost_per_success_usd": 0.02088
+    }
+  ],
+  "paired": [
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_code/author",
+      "baseline_model": "gpt-6-luna",
+      "paired_seeds": 25,
+      "both_succeed": 25,
+      "skills_only": 0,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 1.0,
+      "api_time_ratio_median": 13.78,
+      "api_time_ratio_ci95": [
+        12.004,
+        19.483
+      ],
+      "episode_time_ratio_median": 1.78,
+      "episode_time_ratio_ci95": [
+        1.743,
+        1.929
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 0.86,
+      "break_even_episodes_cost": 17.97
+    },
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_code/none",
+      "baseline_model": "gpt-6-luna",
+      "paired_seeds": 25,
+      "both_succeed": 24,
+      "skills_only": 1,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 1.0,
+      "api_time_ratio_median": 17.71,
+      "api_time_ratio_ci95": [
+        15.021,
+        24.112
+      ],
+      "episode_time_ratio_median": 2.03,
+      "episode_time_ratio_ci95": [
+        1.942,
+        2.108
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 0.7,
+      "break_even_episodes_cost": 16.99
+    },
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_code/none",
+      "baseline_model": "gpt-6-sol",
+      "paired_seeds": 25,
+      "both_succeed": 25,
+      "skills_only": 0,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 1.0,
+      "api_time_ratio_median": 12.51,
+      "api_time_ratio_ci95": [
+        9.293,
+        15.201
+      ],
+      "episode_time_ratio_median": 2.31,
+      "episode_time_ratio_ci95": [
+        2.178,
+        2.456
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 1.1,
+      "break_even_episodes_cost": 0.94
+    },
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_direct/author",
+      "baseline_model": "gpt-6-luna",
+      "paired_seeds": 25,
+      "both_succeed": 25,
+      "skills_only": 0,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 1.0,
+      "api_time_ratio_median": 17.7,
+      "api_time_ratio_ci95": [
+        15.054,
+        24.13
+      ],
+      "episode_time_ratio_median": 1.89,
+      "episode_time_ratio_ci95": [
+        1.853,
+        1.989
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 0.68,
+      "break_even_episodes_cost": 9.47
+    },
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_direct/none",
+      "baseline_model": "gpt-6-luna",
+      "paired_seeds": 25,
+      "both_succeed": 22,
+      "skills_only": 3,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 0.25,
+      "api_time_ratio_median": 51.16,
+      "api_time_ratio_ci95": [
+        35.484,
+        113.959
+      ],
+      "episode_time_ratio_median": 3.25,
+      "episode_time_ratio_ci95": [
+        2.984,
+        6.636
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 0.26,
+      "break_even_episodes_cost": 3.63
+    },
+    {
+      "task": "pyramid3",
+      "starts": "random",
+      "skills": "transfer",
+      "skills_model": "gpt-6-luna",
+      "model": "gpt-6-luna",
+      "baseline": "agent_direct/none",
+      "baseline_model": "gpt-6-sol",
+      "paired_seeds": 25,
+      "both_succeed": 25,
+      "skills_only": 0,
+      "baseline_only": 0,
+      "neither": 0,
+      "mcnemar_exact_p": 1.0,
+      "api_time_ratio_median": 15.66,
+      "api_time_ratio_ci95": [
+        13.725,
+        20.826
+      ],
+      "episode_time_ratio_median": 2.14,
+      "episode_time_ratio_ci95": [
+        2.02,
+        2.196
+      ],
+      "skills_faster_api": "25/25",
+      "sign_test_p": 5.96e-08,
+      "break_even_episodes_api_time": 0.78,
+      "break_even_episodes_cost": 0.45
+    }
+  ]
+}
