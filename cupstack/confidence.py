@@ -41,8 +41,8 @@ def records(run):
     """One row per executed decision: scores, whether the action executed, episode outcome."""
     rows = []
     for r in run.get("decision_log", []):
-        if "p_choice" not in r or "result" not in r:
-            continue                                  # API error rows have no executed action
+        if "p_choice" not in r or "result" not in r or r.get("forced"):
+            continue                                  # API error rows / no-choice steps carry no score
         rows.append({"p_choice": float(r["p_choice"]), "api_confidence": float(r["api_confidence"]),
                      "action_ok": bool(r["result"]["ok"]), "kind": r.get("kind")})
     return rows

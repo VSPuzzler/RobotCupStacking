@@ -117,3 +117,31 @@ def test_observation_noise_is_off_by_default_seeded_and_redrawn_per_observation(
     assert np.std(err[:, :2]) == pytest.approx(0.005, rel=0.1)
     with pytest.raises(ValueError):
         World(task, stub, obs_noise=-1)
+
+
+class _Refuses:
+    """A Decisions client that must never be called with fewer than two options."""
+    def next_action(self, observation, options, task_text=None):
+        assert len(options) >= 2, options
+        from cupstack.decisions import Decision
+        key = sorted(options)[0]
+        return Decision(key, 0.9, 0.9, {k: 0.9 if k == key else 0.1 / (len(options) - 1) for k in options},
+                        0.1, "d", {"input_tokens": 10, "output_tokens": 0})
+
+
+def test_single_option_steps_skip_the_model_and_are_not_counted_as_calls(monkeypatch):
+    """With only `wait` feasible the policy waits without a model call (the API rejects a
+    one-choice question), and the idle check then ends the episode."""
+    from cupstack import skill_stack, skills
+    from cupstack.skills import Instance
+    from cupstack.task import get_task
+    monkeypatch.setattr(skill_stack, "ground", lambda library, world: {
+        "wait": Instance("wait", "general", "wait", {}, "Hold 0.1 s.")})
+    out = skill_stack.run(_Refuses(), skills.HANDWRITTEN, get_task("pyramid3", gripper="pad"),
+                          verbose=False, max_decisions=10)
+    assert not out["success"] and "only wait" in out["error"]
+    assert out["decision_log"] and all(r.get("forced") for r in out["decision_log"])
+    m = compare.episode_metrics(out, get_task("pyramid3"))
+    assert m["calls"] == 0 and m["api_time_s"] == 0
+    from cupstack import confidence
+    assert confidence.records(out) == []

@@ -139,7 +139,7 @@ def _calls(out):
     """Per-call latency and usage, uniform across both policy families."""
     rows = []
     for r in out.get("decision_log", []):
-        if "api_latency_s" not in r:
+        if "api_latency_s" not in r or r.get("forced"):     # forced: no model call was made
             continue
         usage = r.get("usage")
         rows.append({"latency_s": float(r["api_latency_s"]),

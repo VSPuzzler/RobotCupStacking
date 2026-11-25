@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from .decisions import DecisionError, DecisionsClient
+from .decisions import Decision, DecisionError, DecisionsClient
 from .primitives import PrimitiveResult
 from .scripted_stack import make_sim
 from .skills import HANDWRITTEN, World, execute, ground, validate_library
@@ -84,7 +84,15 @@ def run(client, library, task, meshcat=None, max_decisions=60, verbose=True,
         row = {"observation": obs, "options": {k: o.to_dict() for k, o in options.items()}}
         t_decide = time.perf_counter()
         try:
-            decision = client.next_action(obs, descriptions, task_text=prompt)
+            if len(options) == 1:
+                # Nothing to choose (the Decisions API also rejects a one-choice question):
+                # take the only option without a model call. Only reached when nothing but
+                # `wait` is feasible; the idle check above still ends a stuck episode.
+                (only,) = options
+                decision = Decision(only, 1.0, 1.0, {only: 1.0}, 0.0, None, None)
+                row["forced"] = True
+            else:
+                decision = client.next_action(obs, descriptions, task_text=prompt)
             if decision.choice not in options:
                 raise DecisionError("Selected action is outside the offered options")
         except DecisionError as exc:
