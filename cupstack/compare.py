@@ -38,7 +38,8 @@ SKILLS = Path("results/skills")
 CONDITIONS = ("skills", "agent_direct", "agent_code")
 MODEL = "gpt-6-luna"
 GRIPPER = "pad"              # as in the generalisation study and the agent baselines
-TOKEN_KEYS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens")
+TOKEN_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens",
+              "reasoning_tokens")
 
 
 # ---------------------------------------------------------------------------------------
@@ -93,12 +94,13 @@ def variant(condition, hints, library):
     return library if condition == "skills" else hints
 
 
-def episode_path(out_dir, task_name, condition, var, model, starts, seed):
-    return Path(out_dir) / task_name / f"{condition}__{Path(var).stem}__{model}__{starts}__s{seed}.json"
+def episode_path(out_dir, task_name, condition, var, model, starts, seed, obs_noise=0.0):
+    noise = f"__noise{obs_noise * 1000:g}mm" if obs_noise else ""
+    return Path(out_dir) / task_name / f"{condition}__{Path(var).stem}__{model}__{starts}{noise}__s{seed}.json"
 
 
 def run_episode(task, condition, *, model=MODEL, hints="none", library="transfer",
-                decisions_client=None, llm=None, verbose=False):
+                decisions_client=None, llm=None, verbose=False, obs_noise=0.0, noise_seed=0):
     """One episode. decisions_client / llm override the live API clients (tests)."""
     if condition == "skills":
         from .decisions import DecisionsClient
@@ -106,13 +108,15 @@ def run_episode(task, condition, *, model=MODEL, hints="none", library="transfer
         path = library_path(task.name, library)
         lib = load_library(str(path))
         client = decisions_client or DecisionsClient(model=model)
-        out = run(client, {**lib, "source": f"file:{path.name}"}, task, verbose=verbose)
+        out = run(client, {**lib, "source": f"file:{path.name}"}, task, verbose=verbose,
+                  obs_noise=obs_noise, noise_seed=noise_seed)
         out["authoring"] = authoring_cost(path)
     elif condition in ("agent_direct", "agent_code"):
         from .agent_llm import ResponsesLLM
         from .agent_stack import run
         llm = llm or ResponsesLLM(model)
-        out = run(llm, task, condition.removeprefix("agent_"), hints, verbose=verbose)
+        out = run(llm, task, condition.removeprefix("agent_"), hints, verbose=verbose,
+                  obs_noise=obs_noise, noise_seed=noise_seed)
     else:
         raise ValueError(f"condition must be one of {CONDITIONS}")
     out["metrics"] = episode_metrics(out, task)
@@ -126,7 +130,7 @@ def authoring_cost(path):
     tokens = {k: 0 for k in TOKEN_KEYS}
     for entry in log:
         for k, v in token_counts(entry.get("usage")).items():
-            tokens[k] += v
+            tokens[k] = tokens.get(k, 0) + v
     return {"library": Path(path).name, "model": data.get("model"), "attempts": len(log),
             "latency_s": round(sum(e.get("latency_s") or 0.0 for e in log), 4), **tokens}
 
@@ -153,7 +157,7 @@ def episode_metrics(out, task):
         acting = float(out["sim_time_s"]) - 1.0 - task.settle
     tokens = None
     if calls and all(c["tokens"] is not None for c in calls):
-        tokens = {k: sum(c["tokens"][k] for c in calls) for k in TOKEN_KEYS}
+        tokens = {k: sum(c["tokens"].get(k, 0) for c in calls) for k in TOKEN_KEYS}
     episode = acting + api_s
     return {
         "success": bool(out["success"]), "error": out.get("error"),
@@ -168,24 +172,26 @@ def episode_metrics(out, task):
 
 def run_sweep(task_name, seeds, conditions=CONDITIONS, *, model=MODEL, hints="none",
               library="transfer", starts="random", out_dir=OUT, overwrite=False,
-              make_clients=None, verbose=True):
+              make_clients=None, verbose=True, obs_noise=0.0):
     """make_clients(condition) -> {"decisions_client": ..., "llm": ...} overrides (tests)."""
     written = []
     for seed in seeds:
         task = scene(task_name, seed, starts)
         for condition in conditions:
             var = variant(condition, hints, library)
-            path = episode_path(out_dir, task_name, condition, var, model, starts, seed)
+            path = episode_path(out_dir, task_name, condition, var, model, starts, seed, obs_noise)
             if path.exists() and not overwrite:
                 continue
             t0 = time.perf_counter()
             clients = make_clients(condition) if make_clients else {}
             # API and execution failures end the episode inside the policy and are recorded;
             # anything raised here is a setup error and stops the sweep (rerun to resume).
+            # The noise stream is seeded per episode, so a noisy rerun of a seed is reproducible.
             out = run_episode(task, condition, model=model, hints=hints, library=library,
-                              verbose=False, **clients)
+                              verbose=False, obs_noise=obs_noise, noise_seed=10_000 + seed, **clients)
             out.update(comparison={"task": task_name, "condition": condition, "variant": var,
                                    "model": model, "starts": starts, "seed": seed,
+                                   "obs_noise": obs_noise,
                                    "start_xy": {c: list(xy) for c, xy in task.starts.items()}})
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(out, indent=2, allow_nan=False, default=_json_default) + "\n")
@@ -261,7 +267,7 @@ def load(out_dir=OUT, task=None):
 
 def _key(run):
     c = run["comparison"]
-    return (c["task"], c["condition"], c["variant"], c["model"], c["starts"])
+    return (c["task"], c["condition"], c["variant"], c["model"], c["starts"], c.get("obs_noise", 0.0))
 
 
 def _price(tokens, model, prices, calls=0):
@@ -269,9 +275,12 @@ def _price(tokens, model, prices, calls=0):
     p = (prices or {}).get(model)
     if p is None or tokens is None:
         return None
+    # Cache reads and cache writes are both included in input_tokens (OpenAI usage semantics).
     cached = tokens.get("cached_input_tokens", 0)
-    dollars = ((tokens["input_tokens"] - cached) * p.get("input", 0.0)
+    written = tokens.get("cache_write_tokens", 0)
+    dollars = ((tokens["input_tokens"] - cached - written) * p.get("input", 0.0)
                + cached * p.get("cached_input", p.get("input", 0.0))
+               + written * p.get("cache_write", p.get("input", 0.0))
                + tokens["output_tokens"] * p.get("output", 0.0)) / 1e6
     return dollars + calls * p.get("per_call", 0.0)
 
@@ -283,7 +292,7 @@ def summarise(runs, prices=None):
     rows = []
     order = lambda kv: (kv[0][0], CONDITIONS.index(kv[0][1]) if kv[0][1] in CONDITIONS else 99, kv[0][2:])
     for key, group in sorted(groups.items(), key=order):
-        task, condition, var, model, starts = key
+        task, condition, var, model, starts, obs_noise = key
         m = [r["metrics"] for r in group]
         n, k = len(m), sum(x["success"] for x in m)
         lat = [v for x in m for v in x["call_latencies_s"]]
@@ -292,7 +301,7 @@ def summarise(runs, prices=None):
         cost = [c for c in cost if c is not None]
         row = {
             "task": task, "condition": condition, "variant": var, "model": model, "starts": starts,
-            "n": n, "successes": k, "success_rate": _r(k / n), "success_ci95": wilson(k, n),
+            "obs_noise": obs_noise, "n": n, "successes": k, "success_rate": _r(k / n), "success_ci95": wilson(k, n),
             "calls_median": _r(statistics.median(x["calls"] for x in m), 1),
             "call_latency_p50_s": _r(quantile(lat, 0.5)), "call_latency_p95_s": _r(quantile(lat, 0.95)),
             "api_time_median_s": _r(statistics.median(x["api_time_s"] for x in m), 2),
@@ -322,19 +331,23 @@ def summarise(runs, prices=None):
 
 
 def paired(runs, rows, prices=None):
-    """skills vs each other condition on the seeds both ran (same task, model, starts)."""
+    """skills vs every other group on the seeds both ran (same task and starts).
+
+    Groups are (condition, variant, model, obs_noise), so a gpt-6-luna skills run is also
+    compared against a gpt-6-sol baseline or a hinted baseline on the same seeds. Only
+    noise-free skills groups are paired against baselines (baselines run without noise)."""
     by = {}
     for run in runs:
         c = run["comparison"]
-        by.setdefault((c["task"], c["model"], c["starts"]), {}).setdefault(
-            (c["condition"], c["variant"]), {})[c["seed"]] = run
+        by.setdefault((c["task"], c["starts"]), {}).setdefault(
+            (c["condition"], c["variant"], c["model"], c.get("obs_noise", 0.0)), {})[c["seed"]] = run
     out = []
-    for (task, model, starts), conds in sorted(by.items()):
-        for (sc, sv), skills in sorted(conds.items()):
-            if sc != "skills":
+    for (task, starts), conds in sorted(by.items()):
+        for (sc, sv, sm, sn), skills in sorted(conds.items()):
+            if sc != "skills" or sn:
                 continue
-            for (oc, ov), other in sorted(conds.items()):
-                if oc == "skills":
+            for (oc, ov, om, on), other in sorted(conds.items()):
+                if oc == "skills" or on:
                     continue
                 seeds = sorted(set(skills) & set(other))
                 if not seeds:
@@ -348,8 +361,10 @@ def paired(runs, rows, prices=None):
                 faster = sum(a["api_time_s"] < b["api_time_s"] for a, b in zip(s, o))
                 ties = sum(a["api_time_s"] == b["api_time_s"] for a, b in zip(s, o))
                 row = {
-                    "task": task, "model": model, "starts": starts, "skills": sv,
-                    "baseline": f"{oc}/{ov}", "paired_seeds": len(seeds),
+                    "task": task, "starts": starts, "skills": sv, "skills_model": sm,
+                    # kept for older readers: the model of the skills side
+                    "model": sm,
+                    "baseline": f"{oc}/{ov}", "baseline_model": om, "paired_seeds": len(seeds),
                     "both_succeed": sum(a["success"] and b["success"] for a, b in zip(s, o)),
                     "skills_only": only_s, "baseline_only": only_o,
                     "neither": sum(not a["success"] and not b["success"] for a, b in zip(s, o)),
@@ -361,16 +376,17 @@ def paired(runs, rows, prices=None):
                     "skills_faster_api": f"{faster}/{len(seeds) - ties}",
                     "sign_test_p": binom_two_sided(faster, len(seeds) - ties),
                 }
-                row.update(_break_even(rows, task, model, starts, sv, f"{oc}", ov))
+                row.update(_break_even(rows, task, starts, (sv, sm), (oc, ov, om)))
                 out.append(row)
     return out
 
 
-def _break_even(rows, task, model, starts, skills_var, other_cond, other_var):
+def _break_even(rows, task, starts, skills_key, other_key):
     """Episodes after which the one-time authoring call has paid for itself."""
-    get = lambda c, v: next((r for r in rows if (r["task"], r["condition"], r["variant"], r["model"],
-                                                 r["starts"]) == (task, c, v, model, starts)), None)
-    s, o = get("skills", skills_var), get(other_cond, other_var)
+    def get(c, v, m):
+        return next((r for r in rows if (r["task"], r["condition"], r["variant"], r["model"], r["starts"],
+                                         r.get("obs_noise", 0.0)) == (task, c, v, m, starts, 0.0)), None)
+    s, o = get("skills", *skills_key), get(*other_key)
     out = {"break_even_episodes_api_time": None, "break_even_episodes_cost": None}
     if not s or not o or not s.get("authoring"):
         return out
@@ -394,7 +410,7 @@ def _fmt(v):
 
 GROUP_COLUMNS = (
     ("task", "task"), ("condition", "condition"), ("variant", "variant"), ("model", "model"),
-    ("starts", "starts"), ("success", "success"), ("success_ci95", "95% CI"),
+    ("starts", "starts"), ("obs_noise", "obs noise (m)"), ("success", "success"), ("success_ci95", "95% CI"),
     ("calls_median", "calls"), ("call_latency_p50_s", "call p50 (s)"), ("call_latency_p95_s", "call p95 (s)"),
     ("api_time_median_s", "API / episode (s)"), ("api_time_iqr_s", "IQR"),
     ("first_call_median_s", "first call (s)"), ("robot_motion_median_s", "motion (s)"),
@@ -403,7 +419,8 @@ GROUP_COLUMNS = (
     ("tokens_per_success", "tok / success"), ("cost_per_success_usd", "$ / success"),
 )
 PAIR_COLUMNS = (
-    ("task", "task"), ("starts", "starts"), ("baseline", "baseline"), ("paired_seeds", "seeds"),
+    ("task", "task"), ("starts", "starts"), ("baseline", "baseline"), ("baseline_model", "baseline model"),
+    ("paired_seeds", "seeds"),
     ("both_succeed", "both ok"), ("skills_only", "skills only"), ("baseline_only", "baseline only"),
     ("mcnemar_exact_p", "McNemar p"), ("api_time_ratio_median", "API time ratio"),
     ("api_time_ratio_ci95", "95% CI"), ("episode_time_ratio_median", "episode time ratio"),
@@ -519,6 +536,8 @@ def main():
                    help="skills only: transfer (authored once for pyramid3), generated, or a path")
     r.add_argument("--out-dir", default=str(OUT))
     r.add_argument("--overwrite", action="store_true")
+    r.add_argument("--obs-noise", type=float, default=0.0,
+                   help="std. dev. (m) of seeded Gaussian noise on observed cup x, y; off by default")
     s = sub.add_parser("summary", help="tables, paired statistics and a figure")
     s.add_argument("--task", choices=sorted(TASKS))
     s.add_argument("--out-dir", default=str(OUT))
@@ -540,7 +559,7 @@ def main():
     if args.cmd == "run":
         run_sweep(args.task, parse_seeds(args.seeds), args.conditions, model=args.model,
                   hints=args.hints, library=args.library, starts=args.starts,
-                  out_dir=args.out_dir, overwrite=args.overwrite)
+                  out_dir=args.out_dir, overwrite=args.overwrite, obs_noise=args.obs_noise)
         return 0
     prices = json.loads(Path(args.prices).read_text()) if args.prices else None
     runs = load(args.out_dir, args.task)
@@ -549,7 +568,7 @@ def main():
     fails = failure_list(runs)
     if fails:
         text += "\nFailed episodes:\n" + "\n".join(fails) + "\n"
-    out = Path(args.out_dir)
+    out = Path(args.out_dir) / args.task if args.task else Path(args.out_dir)   # one summary per task
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.md").write_text(text)
     (out / "summary.json").write_text(json.dumps({"groups": rows, "paired": pairs}, indent=2) + "\n")

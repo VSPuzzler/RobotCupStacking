@@ -241,14 +241,34 @@ HANDWRITTEN = validate_library({"source": "handwritten", "skills": [
 class World:
     """Symbolic view of measured simulator state, shared by grounding and execution."""
 
-    def __init__(self, task, primitives):
+    def __init__(self, task, primitives, obs_noise=0.0, obs_noise_z=0.0, noise_seed=0):
+        """obs_noise / obs_noise_z: std. dev. (m) of Gaussian noise on each cup's estimated
+        x, y / z. Off (0) by default, which leaves every result bit-identical. A fresh
+        estimate is drawn at each `observe` and then used for everything until the next one:
+        what the model sees, the feasibility predicates, and the skills' motion targets.
+        Task success is always judged on the true simulator poses."""
         self.task, self.prim, self.sim = task, primitives, primitives.sim
         self.holding = {a: None for a in ARM_NAMES}
         self._home = {a: primitives.ik.fk(a, Q_HOME[a]).translation() for a in ARM_NAMES}
+        if obs_noise < 0 or obs_noise_z < 0:
+            raise ValueError("observation noise must be non-negative")
+        self.obs_noise, self.obs_noise_z = float(obs_noise), float(obs_noise_z)
+        self._rng = np.random.default_rng(noise_seed) if (obs_noise or obs_noise_z) else None
+        self._offset = {}
+
+    def resample_noise(self):
+        if self._rng is None:
+            return
+        self._offset = {c: np.array([*self._rng.normal(0.0, self.obs_noise, 2),
+                                     self._rng.normal(0.0, self.obs_noise_z)]) if self.obs_noise_z
+                        else np.array([*self._rng.normal(0.0, self.obs_noise, 2), 0.0])
+                        for c in self.task.cups}
 
     # ---- geometry --------------------------------------------------------------------
     def cup_xyz(self, cup):
-        return self.sim.cup_pose(cup).translation()
+        """Estimated cup centre: the true pose plus the current observation noise, if any."""
+        p = self.sim.cup_pose(cup).translation()
+        return p + self._offset[cup] if cup in self._offset else p
 
     def ee(self, arm):
         return self.prim.ee(arm).translation()
@@ -320,6 +340,7 @@ class World:
             all(v is None for v in self.holding.values())
 
     def observe(self, history):
+        self.resample_noise()
         cups = {}
         for c, spec in self.task.cups.items():
             holder = next((a for a, h in self.holding.items() if h == c), None)

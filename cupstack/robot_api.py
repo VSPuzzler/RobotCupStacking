@@ -47,9 +47,10 @@ def _finite(value):
 
 
 class RobotAPI:
-    def __init__(self, task, sim, prim, limits=None):
+    def __init__(self, task, sim, prim, limits=None, obs_noise=0.0, obs_noise_z=0.0, noise_seed=0):
         self.task, self.sim, self.prim = task, sim, prim
-        self.world = World(task, prim)
+        # Noise (off by default) is redrawn at each get_state, as in the skills policy.
+        self.world = World(task, prim, obs_noise, obs_noise_z, noise_seed)
         self.limits = limits or Limits()
         self.command_log = []
         self.home = {a: prim.ik.fk(a, Q_HOME[a]).translation().round(4).tolist() for a in ARM_NAMES}

@@ -305,12 +305,13 @@ def _run_code(llm, api, task, prefix, log, records, max_replans, verbose, wall_l
 
 
 def run(llm, task, mode="direct", hints="none", meshcat=None, max_turns=30, max_commands_per_turn=12,
-        max_replans=3, limits=None, verbose=True, program_wall_limit=900.0):
+        max_replans=3, limits=None, verbose=True, program_wall_limit=900.0,
+        obs_noise=0.0, obs_noise_z=0.0, noise_seed=0):
     if mode not in MODES or hints not in HINT_MODES:
         raise ValueError(f"mode must be one of {MODES} and hints one of {HINT_MODES}")
     wall0 = time.perf_counter()
     sim, prim = make_sim(task, meshcat)
-    api = RobotAPI(task, sim, prim, limits)
+    api = RobotAPI(task, sim, prim, limits, obs_noise, obs_noise_z, noise_seed)
     sim.hold(1.0)
     api.start_clock()
     prefix = build_prefix(task, api, mode, hints, max_turns, max_commands_per_turn, max_replans)
