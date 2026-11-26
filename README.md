@@ -226,5 +226,161 @@ Other options: `--hints author` gives the baselines the skill author's procedura
 the pyramid3 one; `--starts fixed` reproduces the original single start. Results go to
 `results/comparison/<task>/`.
 
-Not covered yet: observation noise, disturbances, and whether `p_choice` predicts failure.
-The last one needs failures to predict, which random starts alone may not produce.
+Observation noise (`--obs-noise`) and the confidence analysis were added afterwards; see
+Results. Disturbances are still not covered.
+
+## Results (Nov 25–26, 2026)
+
+All runs are live (`gpt-6-luna` per step unless stated), 25 seeded random starts per
+condition, interleaved by seed, pad gripper. Raw episodes: `results/comparison/<task>/`.
+Tables: `results/comparison/<task>/summary.md`; failure modes: `results/comparison/failures.md`;
+confidence: `results/confidence/`. Prices: `prices.json` (OpenAI Standard tier, checked
+2026-11-25: gpt-6-luna $0.10 in / $0.01 cached / $0.125 cache write / $0.50 out per 1M tokens;
+gpt-6-sol $2.00 / $0.20 / $2.50 / $10.00; Decisions bills luna input only, no output charge).
+The 300 episodes cost $2.28 in model calls at those prices ($0.83 gpt-6-luna, $1.45 for the
+50 gpt-6-sol reference episodes), against an estimate of $2.55 made before running.
+
+### The two approaches
+
+| | Hierarchical skills policy (ours) | Agent-only baselines |
+|---|---|---|
+| Who plans the motion | an LLM writes a skill library **once** (gpt-6-sol, 1 call) | the per-step model, every episode |
+| What the per-step model does | picks one feasibility-filtered skill instance (Decisions API) | `direct`: emits ≤ 12 raw robot commands per call, re-called after each batch; `code`: writes a Python program against the raw commands, re-called if it ends early |
+| Output per call | a choice + probabilities (no output tokens billed) | JSON commands / a program (output tokens billed) |
+| Budgets | 60 decisions | `direct`: 30 calls; `code`: 4 programs |
+| State | same privileged scene/state JSON for both | same |
+
+### pyramid3 (3 cups)
+
+| policy | model | success [95% CI] | calls | call p50 | model wait / ep | episode (motion + wait) | waiting | tokens / success | $ / success |
+|---|---|---|---|---|---|---|---|---|---|
+| **skills** | luna | **25/25** [0.87, 1.00] | 3 | **0.22 s** | **0.90 s** | **23.7 s** | 4% | **2,852** | **$0.00029** |
+| agent_direct | luna | 22/25 [0.70, 0.96] | 7 | 6.03 s | 39.0 s | 76.3 s | 52% | 52,364 | $0.0101 |
+| agent_code | luna | 24/25 [0.81, 0.99] | 1 | 12.9 s | 15.0 s | 48.1 s | 30% | 5,833 | $0.0017 |
+| agent_direct, author hints | luna | 25/25 [0.87, 1.00] | 3 | 5.22 s | 15.5 s | 45.2 s | 34% | 9,649 | $0.0020 |
+| agent_code, author hints | luna | 25/25 [0.87, 1.00] | 1 | 12.1 s | 12.4 s | 42.0 s | 30% | 4,377 | $0.0013 |
+| agent_direct (reference) | sol | 25/25 [0.87, 1.00] | 3 | 4.29 s | 13.6 s | 51.6 s | 29% | 9,328 | $0.0372 |
+| agent_code (reference) | sol | 25/25 [0.87, 1.00] | 1 | 8.91 s | 9.87 s | 54.9 s | 20% | 4,162 | $0.0209 |
+
+Paired by seed (ratios are baseline ÷ skills per seed, then the median, bootstrap 95% CI;
+McNemar exact on discordant successes; break-even = episodes for the one-time authoring call
+to pay for itself):
+
+| baseline | skills-only / baseline-only successes | McNemar p | model-wait ratio | episode-time ratio | skills faster | break-even: time / $ |
+|---|---|---|---|---|---|---|
+| direct, luna | 3 / 0 | 0.25 | **51×** [35, 114] | 3.25× [2.98, 6.64] | 25/25 | 0.26 / 3.6 |
+| code, luna | 1 / 0 | 1.00 | **18×** [15, 24] | 2.03× [1.94, 2.11] | 25/25 | 0.70 / 17.0 |
+| direct + hints, luna | 0 / 0 | 1.00 | 18× [15, 24] | 1.89× [1.85, 1.99] | 25/25 | 0.68 / 9.5 |
+| code + hints, luna | 0 / 0 | 1.00 | 14× [12, 19] | 1.78× [1.74, 1.93] | 25/25 | 0.86 / 18.0 |
+| direct, sol | 0 / 0 | 1.00 | 16× [14, 21] | 2.14× [2.02, 2.20] | 25/25 | 0.78 / 0.45 |
+| code, sol | 0 / 0 | 1.00 | 13× [9, 15] | 2.31× [2.18, 2.46] | 25/25 | 1.10 / 0.94 |
+
+Sign test on "skills spent less model time": 25/25 for every baseline, p = 6 × 10⁻⁸.
+
+### pyramid6 (6 cups)
+
+| policy | model | success [95% CI] | calls | call p50 | model wait / ep | episode | waiting | tokens / success | $ / success |
+|---|---|---|---|---|---|---|---|---|---|
+| **skills** | luna | **24/25** [0.81, 0.99] | 6 | **0.27 s** | **2.02 s** | **48.0 s** | 4% | **9,384** | **$0.0011** |
+| agent_direct | luna | 22/25 [0.70, 0.96] | 14 | 6.10 s | 80.2 s | 161.5 s | 50% | 83,455 | $0.0152 |
+| agent_code | luna | 17/25 [0.48, 0.83] | 2 | 18.4 s | 31.5 s | 91.9 s | 31% | 20,462 | $0.0058 |
+
+| baseline | skills-only / baseline-only | McNemar p | model-wait ratio | episode-time ratio | skills faster | break-even: time / $ |
+|---|---|---|---|---|---|---|
+| direct, luna | 3 / 1 | 0.63 | **39×** [33, 57] | 3.35× [3.15, 3.99] | 25/25 | 0.13 / 1.5 |
+| code, luna | **8 / 1** | **0.039** | 19× [11, 27] | 1.91× [1.76, 2.36] | 25/25 | 0.33 / 10.3 |
+
+From 3 to 6 cups the skills policy's model wait goes 0.90 → 2.0 s per episode; agent_direct's
+goes 39 → 80 s and agent_code's 15 → 32 s. On pyramid6 skills also succeeds more often than
+agent_code (8 vs 1 discordant seeds, McNemar p = 0.039); against agent_direct the difference
+is not significant.
+
+**One-time authoring** (the pyramid3 library, reused unchanged on pyramid6): 1 gpt-6-sol call,
+9.9 s, 2,284 input (2,281 of them cache writes) / 992 output tokens, **$0.0156**. In model time
+it pays for itself within about one episode against every baseline; in dollars after 0.45–18
+episodes (fastest against the sol rows, slowest against hinted luna agent_code).
+
+### Failure modes (from the decision logs, `cupstack/failures.py`)
+
+Each failed episode is classified from its last recorded state snapshot (the skills policy's
+observation, or the state in the baseline's last prompt), its true final slot errors, its
+refused commands and its stop reason.
+
+| task / condition | failed / 25 | tilted on stack | knocked over | noise misread a placed cup | motion refused (IK), never recovered |
+|---|---|---|---|---|---|
+| pyramid3 / skills | 0 | 0 | 0 | – | 0 |
+| pyramid3 / agent_direct | 3 | 1 | 1 | – | 1 |
+| pyramid3 / agent_code | 1 | 0 | 0 | – | 1 |
+| pyramid3 / hinted and sol baselines (4 groups) | 0 | 0 | 0 | – | 0 |
+| pyramid6 / skills | 1 | 0 | 0 | – | 1 |
+| pyramid6 / agent_direct | 3 | 0 | 2 | – | 1 |
+| pyramid6 / agent_code | 8 | 0 | 0 | – | 8 |
+| pyramid3 / skills, 5 mm noise | 0 | 0 | 0 | 0 | 0 |
+| pyramid3 / skills, 10 mm noise | 4 | 1 | 0 | 2 | 1 |
+
+How they ended: agent_code always by exhausting its 4 programs, typically while holding a cup
+after 4–10 IK-refused moves; agent_direct by its 30-call budget, except pyramid6 seed 18, which
+knocked a cup off the table (the simulator ejected it) and then declared the task done. The
+one noise-free skills failure (pyramid6 seed 14) is an IK-infeasible straight rise after
+grasping. Of the 10 mm noise failures, one is a Decisions refusal (the replayed request is
+refused again), and two are cases where noise made a correctly placed cup look out of its slot.
+One 10 mm episode first crashed on a harness bug (only one option left; the Decisions API
+rejects one-choice questions); it was fixed (a lone option is taken without a model call) and
+that episode rerun.
+
+### Observation noise and confidence (secondary)
+
+Seeded Gaussian noise on each cup's estimated x and y, redrawn at every observation and used
+for decisions, feasibility checks and motion targets (`--obs-noise`; success is judged on true
+poses). Skills on pyramid3: **25/25 at 5 mm, 21/25 at 10 mm.**
+
+Does confidence predict failure? **Inconclusive.** No condition reaches the 5-failure threshold
+set in advance: 0 failures noise-free and at 5 mm; at 10 mm, 4 failed episodes but only 2
+failed actions. The numbers are recorded in `results/confidence/pyramid3.md` but are not
+evidence (10 mm, action level: AUROC 0.87 [0.71, 1.0] for both `p_choice` and `api_confidence`,
+from 2 failures; episode level, mean `p_choice`: 0.68 [0.29, 1.0]).
+
+What does hold across 234 decisions: **`p_choice` is under-confident.** Its mean is ≈ 0.79
+while almost every chosen action executes (ECE 0.21 noise-free and at 5 mm, 0.24 at 10 mm;
+reliability diagram: `results/confidence/pyramid3_reliability.png`). So it can't be read as a
+success probability.
+
+### What supports the claim, and what doesn't
+
+- **Supported:** skills spends 13–51× less time waiting on the model (pyramid3) and 19–39×
+  less (pyramid6) than every baseline, faster on every paired seed; episodes are 1.8–3.4×
+  shorter; cost per success is 4–35× lower than the luna baselines and 70–130× lower than sol.
+  The gap widens with task length.
+- **Success is non-inferior, not superior, on pyramid3:** no difference is significant there;
+  the smallest McNemar p is 0.25.
+- **Against it, or limiting it:** with the skill author's hints, the luna baselines reach 25/25
+  on pyramid3, so much of their unhinted failure is missing procedural knowledge rather than
+  the per-step model. gpt-6-sol is the strongest and fastest baseline (25/25, 9.9–13.6 s wait);
+  the latency gap holds against it (13–16×) but is the narrowest. Against hinted luna
+  agent_code, authoring takes about 18 episodes to pay back in dollars. And 10 mm noise drops
+  skills to 21/25; the baselines were not run with noise.
+
+### Threats to validity
+
+- **Simulation only.** Drake physics with exact observations except in the noise runs; no
+  perception, no real hardware, no disturbances. One sim blow-up (an ejected cup) appears in
+  the baseline logs.
+- **One library, one author model.** A single library (authored once by gpt-6-sol for
+  pyramid3) is used everywhere; authoring variance is not measured.
+- **Privileged state for both policies.** Both read exact cup poses, slot occupancy and
+  holding flags from the simulator.
+- **Latency measured from our network,** in one session, interleaved by seed to share drift.
+  Episode time adds API time to simulated motion time, assuming the robot waits for each call.
+- **Small samples.** 25 seeds per condition; Wilson CIs are wide (for 25/25 the lower bound is
+  0.87). The skills policy's failure rate is not well estimated.
+- **Budgets shape baseline failures.** Most baseline failures end at the call or program
+  budget; larger budgets would trade success against more latency and cost.
+- **Noise model.** Independent Gaussian xy noise per observation; real perception errors are
+  correlated and biased.
+
+Figures: `results/comparison/pyramid3/comparison.png`, `results/comparison/pyramid6/comparison.png`,
+`results/confidence/pyramid3_reliability.png`.
+
+![pyramid3](results/comparison/pyramid3/comparison.png)
+![pyramid6](results/comparison/pyramid6/comparison.png)
+![reliability](results/confidence/pyramid3_reliability.png)
