@@ -55,7 +55,7 @@ def test_pyramid3_task_matches_original_experiment():
     t = pyramid3()
     assert TARGETS == {"cup_left": (0.35, -0.05, 0.045), "cup_right": (0.35, 0.05, 0.045),
                        "cup_top": (0.35, 0.0, 0.135)}
-    assert START == t.starts and PLAN == t.plan and t.z_safe == pytest.approx(0.32)
+    assert t.starts == START and t.plan == PLAN and t.z_safe == pytest.approx(0.32)
     assert t.gripper == "tip"
     assert t.cups["cup_left"].grasp_dz == pytest.approx(0.01)
 

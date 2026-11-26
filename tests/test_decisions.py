@@ -53,9 +53,9 @@ def test_reject_invalid_answers(change):
 
 def test_transport_error_is_not_executed():
     from urllib.error import HTTPError
-    with patch("cupstack.decisions.urlopen", side_effect=HTTPError("url", 401, "Unauthorized", {}, None)):
-        with pytest.raises(DecisionError, match="HTTP 401"):
-            DecisionsClient(api_key="test-key").next_action({}, {"lift": "Lift", "reobserve": "Observe"})
+    with patch("cupstack.decisions.urlopen", side_effect=HTTPError("url", 401, "Unauthorized", {}, None)), \
+            pytest.raises(DecisionError, match="HTTP 401"):
+        DecisionsClient(api_key="test-key").next_action({}, {"lift": "Lift", "reobserve": "Observe"})
 
 
 class TestSelector:

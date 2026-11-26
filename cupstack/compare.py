@@ -362,8 +362,6 @@ def paired(runs, rows, prices=None):
                 ties = sum(a["api_time_s"] == b["api_time_s"] for a, b in zip(s, o))
                 row = {
                     "task": task, "starts": starts, "skills": sv, "skills_model": sm,
-                    # kept for older readers: the model of the skills side
-                    "model": sm,
                     "baseline": f"{oc}/{ov}", "baseline_model": om, "paired_seeds": len(seeds),
                     "both_succeed": sum(a["success"] and b["success"] for a, b in zip(s, o)),
                     "skills_only": only_s, "baseline_only": only_o,

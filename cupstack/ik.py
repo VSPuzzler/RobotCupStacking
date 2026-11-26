@@ -52,7 +52,6 @@ class DualArmIK:
         self.diagram = b.Build()
         self.ctx = self.diagram.CreateDefaultContext()
         self.pctx = self.plant.GetMyMutableContextFromRoot(self.ctx)
-        self.sg_ctx = sg.GetMyContextFromRoot(self.ctx)
 
     def _idx(self, arm):
         return slice(self.start[arm], self.start[arm] + 7)

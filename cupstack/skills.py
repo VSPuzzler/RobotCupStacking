@@ -259,10 +259,12 @@ class World:
     def resample_noise(self):
         if self._rng is None:
             return
-        self._offset = {c: np.array([*self._rng.normal(0.0, self.obs_noise, 2),
-                                     self._rng.normal(0.0, self.obs_noise_z)]) if self.obs_noise_z
-                        else np.array([*self._rng.normal(0.0, self.obs_noise, 2), 0.0])
-                        for c in self.task.cups}
+        offsets = {}
+        for cup in self.task.cups:          # draw order (x, y[, z]) per cup keeps seeds reproducible
+            x, y = self._rng.normal(0.0, self.obs_noise, 2)
+            z = self._rng.normal(0.0, self.obs_noise_z) if self.obs_noise_z else 0.0
+            offsets[cup] = np.array([x, y, z])
+        self._offset = offsets
 
     # ---- geometry --------------------------------------------------------------------
     def cup_xyz(self, cup):

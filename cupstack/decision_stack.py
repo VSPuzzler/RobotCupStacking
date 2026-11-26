@@ -46,7 +46,7 @@ class PrimitiveOptions:
 
     def _cup(self, cup):
         spec = self.task.cups[cup]
-        return spec.grasp_dz, spec.height / 2 + spec.grasp_dz   # (GRASP_DZ, Z_GRASP)
+        return spec.grasp_dz, spec.height / 2 + spec.grasp_dz   # (grasp offset, grasp height on the table)
 
     def observe(self, history):
         sim, task = self.prim.sim, self.task

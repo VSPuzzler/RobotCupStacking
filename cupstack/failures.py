@@ -10,6 +10,7 @@ reason (how it ended), counted per condition.
     python -m cupstack.failures              # writes results/comparison/failures.{md,json}
 """
 import argparse
+import contextlib
 import json
 from pathlib import Path
 
@@ -41,10 +42,8 @@ def snapshots(run):
         elif isinstance(row.get("prompt"), str):
             i = row["prompt"].find("Current state\n")
             if i >= 0:
-                try:
+                with contextlib.suppress(ValueError):       # a truncated prompt: skip it
                     out.append(json.JSONDecoder().raw_decode(row["prompt"][i + len("Current state\n"):])[0])
-                except ValueError:
-                    pass
     return out
 
 
@@ -61,7 +60,7 @@ def terminal(run):
             "agent_done": "agent declared done"}.get(stop, stop or err[:40] or "settle check failed")
 
 
-def classify(run, task_slots=None):
+def classify(run):
     """-> (mode key, evidence string)."""
     snaps = snapshots(run)
     last = snaps[-1] if snaps else None
