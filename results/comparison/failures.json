@@ -1,0 +1,203 @@
+{
+  "episodes": [
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s12.json",
+      "group": "pyramid3 / agent_code",
+      "seed": 12,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "5 refused commands; holding cup_right when it stopped"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s24.json",
+      "group": "pyramid3 / agent_direct",
+      "seed": 24,
+      "mode": "motion_infeasible",
+      "terminal": "call budget (30)",
+      "evidence": "22 refused commands; holding cup_right when it stopped"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s3.json",
+      "group": "pyramid3 / agent_direct",
+      "seed": 3,
+      "mode": "tilted_on_stack",
+      "terminal": "call budget (30)",
+      "evidence": "cup_top not upright at s1_0 (z=0.128)"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s8.json",
+      "group": "pyramid3 / agent_direct",
+      "seed": 8,
+      "mode": "knocked_over",
+      "terminal": "call budget (30)",
+      "evidence": "cup_right not upright at (0.339, 0.336)"
+    },
+    {
+      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s13.json",
+      "group": "pyramid3 / skills noise 10 mm",
+      "seed": 13,
+      "mode": "noise_misread",
+      "terminal": "skill step IK-infeasible",
+      "evidence": "cup_left truly 5 mm from s0_0, but the last observation showed the slot empty"
+    },
+    {
+      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s14.json",
+      "group": "pyramid3 / skills noise 10 mm",
+      "seed": 14,
+      "mode": "noise_misread",
+      "terminal": "model refusal",
+      "evidence": "cup_left truly 20 mm from s0_0, but the last observation showed the slot empty"
+    },
+    {
+      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s4.json",
+      "group": "pyramid3 / skills noise 10 mm",
+      "seed": 4,
+      "mode": "motion_infeasible",
+      "terminal": "skill step IK-infeasible",
+      "evidence": "Action failed: place_free_cup(right,cup_right,s0_1): step 0 (move_to) failed: approach:des"
+    },
+    {
+      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s5.json",
+      "group": "pyramid3 / skills noise 10 mm",
+      "seed": 5,
+      "mode": "tilted_on_stack",
+      "terminal": "no feasible action",
+      "evidence": "cup_top not upright at s1_0 (z=0.134)"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s0.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 0,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "4 refused commands; holding cup_3 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s10.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 10,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "6 refused commands; holding cup_3 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s17.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 17,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "4 refused commands; holding cup_4 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s18.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 18,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "4 refused commands; holding cup_2 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s19.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 19,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "10 refused commands; holding cup_2 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s20.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 20,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "5 refused commands; holding cup_2 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s6.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 6,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "6 refused commands; holding cup_3 when it stopped"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__s7.json",
+      "group": "pyramid6 / agent_code",
+      "seed": 7,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "7 refused commands; holding cup_5 when it stopped"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s10.json",
+      "group": "pyramid6 / agent_direct",
+      "seed": 10,
+      "mode": "motion_infeasible",
+      "terminal": "call budget (30)",
+      "evidence": "24 refused commands; holding cup_3 when it stopped"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s18.json",
+      "group": "pyramid6 / agent_direct",
+      "seed": 18,
+      "mode": "knocked_over",
+      "terminal": "agent declared done",
+      "evidence": "cup_4 not upright at (45.869, -0.086)"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__s19.json",
+      "group": "pyramid6 / agent_direct",
+      "seed": 19,
+      "mode": "knocked_over",
+      "terminal": "call budget (30)",
+      "evidence": "cup_3 not upright at (0.407, 0.220)"
+    },
+    {
+      "file": "skills__transfer__gpt-6-luna__random__s14.json",
+      "group": "pyramid6 / skills",
+      "seed": 14,
+      "mode": "motion_infeasible",
+      "terminal": "skill step IK-infeasible",
+      "evidence": "Action failed: place_free_cup(left,cup_2,s1_0): step 3 (move_to) failed: approach:rise IK "
+    }
+  ],
+  "counts": {
+    "pyramid3 / agent_code": {
+      "motion_infeasible": 1
+    },
+    "pyramid3 / agent_direct": {
+      "motion_infeasible": 1,
+      "tilted_on_stack": 1,
+      "knocked_over": 1
+    },
+    "pyramid3 / skills noise 10 mm": {
+      "noise_misread": 2,
+      "motion_infeasible": 1,
+      "tilted_on_stack": 1
+    },
+    "pyramid6 / agent_code": {
+      "motion_infeasible": 8
+    },
+    "pyramid6 / agent_direct": {
+      "motion_infeasible": 1,
+      "knocked_over": 2
+    },
+    "pyramid6 / skills": {
+      "motion_infeasible": 1
+    }
+  },
+  "totals": {
+    "pyramid3 / agent_code+author": 25,
+    "pyramid3 / agent_code": 25,
+    "pyramid3 / agent_code (sol)": 25,
+    "pyramid3 / agent_direct+author": 25,
+    "pyramid3 / agent_direct": 25,
+    "pyramid3 / agent_direct (sol)": 25,
+    "pyramid3 / skills noise 10 mm": 25,
+    "pyramid3 / skills noise 5 mm": 25,
+    "pyramid3 / skills": 25,
+    "pyramid6 / agent_code": 25,
+    "pyramid6 / agent_direct": 25,
+    "pyramid6 / skills": 25
+  }
+}

@@ -169,13 +169,16 @@ def plot_reliability(results, path):
     fig, ax = plt.subplots(figsize=(5.2, 4.6), constrained_layout=True)
     ax.plot([0, 1], [0, 1], color="#999999", linewidth=1, linestyle="--", label="perfect calibration")
     colors = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
-    for (noise, r), c in zip(results.items(), colors):
+    items = list(zip(results.items(), colors))
+    for k, ((noise, r), c) in enumerate(items):
+        top = len(items) - k                     # noise-free drawn on top: its bins overlap the rest
         pts = [(b["mean_score"], b["success_rate"], b["n"]) for b in r["reliability_p_choice"] if b["n"]]
         if not pts:
             continue
         x, y, n = map(np.array, zip(*pts))
-        ax.plot(x, y, color=c, linewidth=1.5, marker="o", markersize=0, zorder=2)
-        ax.scatter(x, y, s=20 + 6 * np.sqrt(n), color=c, edgecolor="white", linewidth=1.5, zorder=3,
+        ax.plot(x, y, color=c, linewidth=1.5, marker="o", markersize=0, zorder=2 * top)
+        ax.scatter(x, y, s=(20 + 6 * np.sqrt(n)) * (1 + 0.6 * k), color=c, edgecolor="white",
+                   linewidth=1.5, zorder=2 * top + 1,
                    label=f"noise {noise * 1000:g} mm (ECE {r['ece_p_choice']})")
     ax.set_xlim(0, 1.02)
     ax.set_ylim(0, 1.05)
