@@ -191,7 +191,8 @@ def overlay(img, title, subtitle, clock, status, waiting, stats):
     if status:
         colour = (214, 120, 20, 225) if waiting else (25, 70, 130, 205)
         d.rectangle([0, H - 64, W, H], fill=colour)
-        d.text((28, H - 32), status[:120], font=_font(24, waiting), fill=(255, 255, 255, 255), anchor="lm")
+        text = status if len(status) <= 92 else status[:91].rstrip() + "\u2026"
+        d.text((28, H - 32), text, font=_font(24, waiting), fill=(255, 255, 255, 255), anchor="lm")
     return np.array(Image.alpha_composite(im, layer).convert("RGB"))
 
 
@@ -208,13 +209,15 @@ def end_card(img, headline, lines, good):
     return np.array(Image.alpha_composite(im, layer).convert("RGB"))
 
 
-def timeline(frames, events, speed, t0, fps=FPS, show_hold=0.0):
+def timeline(frames, events, speed, t0, fps=FPS, show_hold=0.0, t_end=None):
     """Output frames as (index into frames, real elapsed seconds, event index or None, phase, progress).
 
     Motion advances at `speed` x real time; a model call holds the frame for latency / speed
     (phase "wait"). With show_hold > 0, events that carry option probabilities are then held
     for show_hold seconds of video with the clock stopped (phase "show"), so the decision can
-    be read; that pause is not part of the episode time. progress runs 0 -> 1 within a phase."""
+    be read; that pause is not part of the episode time. After t_end (the end of the timed
+    episode) the clock stops (phase "settle": the untimed settle check). progress runs 0 -> 1
+    within a phase."""
     out, k, waited = [], 0, 0.0
     events = sorted(events, key=lambda e: e["t"])
     step = max(1, int(round(speed)))
@@ -234,7 +237,10 @@ def timeline(frames, events, speed, t0, fps=FPS, show_hold=0.0):
                     out.append((i, (t - t0) + waited, k, "show", (j + 1) / n))
             current = k
             k += 1
-        out.append((i, (t - t0) + waited, current, "move", 0.0))
+        if t_end is not None and t > t_end + 1e-9:
+            out.append((i, (t_end - t0) + waited, current, "settle", 0.0))
+        else:
+            out.append((i, (t - t0) + waited, current, "move", 0.0))
     return out
 
 
@@ -288,7 +294,8 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
     c, m = run["comparison"], run["metrics"]
     model = c["model"]
     t0 = 1.0                                           # after the initial settle, as in the metrics
-    tl = timeline(rec.frames, rec.events, speed, t0, show_hold=show_hold)
+    # The timed episode ends after the robot's last motion; the final settle check is not timed.
+    tl = timeline(rec.frames, rec.events, speed, t0, show_hold=show_hold, t_end=t0 + m["robot_motion_s"])
     renderer = Renderer(task)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
@@ -299,7 +306,7 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
     calls_so_far, since = 0, 0
     for n, (i, elapsed, ev, phase, progress) in enumerate(tl):
         waiting = phase == "wait"
-        since = 0 if phase != "move" else since + 1
+        since = 0 if phase not in ("move", "settle") else since + 1
         if i not in cache:
             cache = {i: renderer.frame(rec.frames[i][1])}
         if ev is not None:
@@ -311,12 +318,13 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
             e = rec.events[ev]
             status = (f"Waiting on {model} ...  {e['latency']:.1f} s" if waiting
                       else f"Decision shown (clock paused): {e['label']}" if phase == "show"
+                      else "Settle check: cups must stay put (not timed)" if phase == "settle"
                       else f"Executing: {e['label']}")
         stats = f"model calls {calls_so_far}   ·   waited {wait_total:.1f} s   ·   {speed:g}x speed"
         frame = overlay(cache[i], title, subtitle or f"pyramid3, seed {c['seed']}  ·  per-step model {model}",
                         f"{elapsed:5.1f} s", status, waiting, stats)
         if ev is not None and rec.events[ev].get("probabilities") and (
-                phase in ("wait", "show") or since < panel_after * FPS):
+                phase in ("wait", "show") or (phase == "move" and since < panel_after * FPS)):
             frame = decision_panel(frame, rec.events[ev], model,
                                    progress if phase == "wait" else 1.0,
                                    reveal=phase != "wait" and (phase == "move" or progress > 0.35))

@@ -37,3 +37,11 @@ def test_decision_pause_stops_the_clock_and_only_follows_scored_calls():
     assert tl[-1][1] == pytest.approx(2.0 + 0.4)                      # pause not counted
     assert pretty("place_free_cup(left,cup_top,s1_0)") == "left arm: cup_top \u2192 slot s1_0"
     assert pretty("wait") == "wait"
+
+
+def test_clock_stops_at_the_end_of_the_timed_episode():
+    frames = [(i / 30, None) for i in range(0, 121)]                 # 4 s of sim
+    tl = timeline(frames, [{"t": 0.0, "latency": 0.5, "label": "a"}], 1.0, 0.0, t_end=3.0)
+    settle = [x for x in tl if x[3] == "settle"]
+    assert len(settle) == 30 and all(x[1] == pytest.approx(3.5) for x in settle)
+    assert tl[-1][1] == pytest.approx(3.5)                           # 3 s motion + 0.5 s wait
