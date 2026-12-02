@@ -316,11 +316,11 @@ refused commands and its stop reason.
 | pyramid6 / agent_direct | 3 / 25 | 0 | 2 | 0 | – | 1 | 0 |
 | pyramid6 / agent_code | 8 / 25 | 0 | 0 | 0 | – | 8 | 0 |
 | pyramid3 / skills, 5 mm noise | 0 / 25 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pyramid3 / agent_direct, 5 mm noise | 1 / 19 | 0 | 1 | 0 | 0 | 0 | 0 |
-| pyramid3 / agent_code, 5 mm noise | 1 / 18 | 0 | 0 | 0 | 0 | 1 | 0 |
+| pyramid3 / agent_direct, 5 mm noise | 1 / 25 | 0 | 1 | 0 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 5 mm noise | 1 / 25 | 0 | 0 | 0 | 0 | 1 | 0 |
 | pyramid3 / skills, 10 mm noise | 4 / 25 | 1 | 0 | 0 | 2 | 1 | 0 |
-| pyramid3 / agent_direct, 10 mm noise | 3 / 13 | 0 | 2 | 1 | 0 | 0 | 0 |
-| pyramid3 / agent_code, 10 mm noise | 5 / 12 | 0 | 2 | 0 | 1 | 1 | 1 |
+| pyramid3 / agent_direct, 10 mm noise | 6 / 25 | 0 | 5 | 1 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 10 mm noise | 12 / 25 | 0 | 5 | 3 | 1 | 1 | 2 |
 
 How they ended: agent_code always by exhausting its 4 programs, typically while holding a cup
 after 4–10 IK-refused moves; agent_direct by its 30-call budget, except pyramid6 seed 18, which
@@ -337,27 +337,29 @@ that episode rerun.
 Seeded Gaussian noise on each cup's estimated x and y, redrawn at every observation and used
 for decisions, feasibility checks and motion targets (`--obs-noise`; success is judged on true
 poses). For the skills policy it perturbs the World estimate; for the baselines, the state
-`get_state` returns (what the agent sees and computes targets from). pyramid3, gpt-6-luna.
-The baseline noise runs were stopped at about 25 episodes per noise level (both baselines
-together), so they cover fewer seeds than the skills runs; paired rows use only shared seeds.
+`get_state` returns (what the agent sees and computes targets from). pyramid3, gpt-6-luna,
+25 seeds per policy and noise level.
 
-| policy | no noise | 5 mm | 10 mm | model wait / ep at 10 mm |
-|---|---|---|---|---|
-| **skills** | 25/25 [0.87, 1.00] | **25/25** [0.87, 1.00] | **21/25** [0.65, 0.94] | **0.90 s** |
-| agent_direct | 22/25 [0.70, 0.96] | 18/19 [0.75, 0.99] | 10/13 [0.50, 0.92] | 37.7 s |
-| agent_code | 24/25 [0.81, 0.99] | 17/18 [0.74, 0.99] | 7/12 [0.32, 0.81] | 38.4 s |
+| policy | no noise | 5 mm | 10 mm | model wait / ep at 10 mm | $ / success at 10 mm |
+|---|---|---|---|---|---|
+| **skills** | 25/25 [0.87, 1.00] | **25/25** [0.87, 1.00] | **21/25** [0.65, 0.94] | **0.90 s** | **$0.00039** |
+| agent_direct | 22/25 [0.70, 0.96] | 24/25 [0.80, 0.99] | 19/25 [0.57, 0.89] | 38.5 s | $0.0107 |
+| agent_code | 24/25 [0.81, 0.99] | 24/25 [0.80, 0.99] | 13/25 [0.34, 0.70] | 45.8 s | $0.0079 |
 
 | paired vs skills, same noise and seeds | seeds | skills-only / baseline-only | McNemar p | model-wait ratio | episode-time ratio |
 |---|---|---|---|---|---|
-| direct, 5 mm | 19 | 1 / 0 | 1.00 | 38× [29, 52] | 3.1× |
-| code, 5 mm | 18 | 1 / 0 | 1.00 | 21× [17, 27] | 2.1× |
-| direct, 10 mm | 13 | 3 / 2 | 1.00 | 38× [29, 111] | 3.8× |
-| code, 10 mm | 12 | 4 / 1 | 0.38 | 46× [29, 82] | 3.5× |
+| direct, 5 mm | 25 | 1 / 0 | 1.00 | 34× [29, 50] | 3.1× |
+| code, 5 mm | 25 | 1 / 0 | 1.00 | 22× [17, 27] | 2.2× |
+| direct, 10 mm | 25 | 6 / 4 | 0.75 | 38× [31, 87] | 3.3× |
+| code, 10 mm | 25 | **10 / 2** | **0.039** | 45× [28, 73] | 3.0× |
 
-Every policy degrades at 10 mm; on the seeds both ran, skills succeeded on 11/13 (vs
-agent_direct 10/13) and 10/12 (vs agent_code 7/12). None of these differences is significant
-at this sample size. Noise does not slow the skills policy (0.90 s wait at every level), while
-agent_code's wait more than doubles at 10 mm (15 → 38 s) as it rewrites failed programs.
+5 mm costs no policy more than one episode. At 10 mm every policy degrades: skills to 21/25,
+agent_direct to 19/25 (not significantly different), and agent_code to 13/25, significantly
+worse than skills (McNemar p = 0.039). Most baseline failures under noise are cups knocked
+over or released off target (14 of 18 at 10 mm); the skills policy's are mostly a correctly
+placed cup that noise made look out of its slot. Noise does not slow the skills policy (0.90 s
+of model wait at every level), while agent_code's wait triples at 10 mm (15 → 46 s) as it
+rewrites failed programs. Skills was faster on every paired seed at both noise levels.
 
 Does confidence predict failure? **Inconclusive.** No condition reaches the 5-failure threshold
 set in advance: 0 failures noise-free and at 5 mm; at 10 mm, 4 failed episodes but only 2
@@ -383,8 +385,8 @@ success probability.
   the per-step model. gpt-6-sol is the strongest and fastest baseline (25/25, 9.9–13.6 s wait);
   the latency gap holds against it (13–16×) but is the narrowest. Against hinted luna
   agent_code, authoring takes about 18 episodes to pay back in dollars. And 10 mm noise drops
-  skills to 21/25; the baselines drop as far or further (10/13 and 7/12), but those runs are
-  smaller and no noisy difference is significant.
+  skills to 21/25; against agent_direct (19/25) that difference is not significant, only
+  against agent_code (13/25, p = 0.039).
 
 ### Threats to validity
 
