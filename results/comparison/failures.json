@@ -1,12 +1,92 @@
 {
   "episodes": [
     {
+      "file": "agent_code__none__gpt-6-luna__random__noise10mm__s11.json",
+      "group": "pyramid3 / agent_code noise 10 mm",
+      "seed": 11,
+      "mode": "knocked_over",
+      "terminal": "program budget (4)",
+      "evidence": "cup_left not upright at (0.193, -0.083)"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__noise10mm__s3.json",
+      "group": "pyramid3 / agent_code noise 10 mm",
+      "seed": 3,
+      "mode": "knocked_over",
+      "terminal": "program budget (4)",
+      "evidence": "cup_right not upright at (-0.023, 0.204)"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__noise10mm__s4.json",
+      "group": "pyramid3 / agent_code noise 10 mm",
+      "seed": 4,
+      "mode": "noise_misread",
+      "terminal": "program budget (4)",
+      "evidence": "cup_right truly 10 mm from s0_1, but the last observation showed the slot empty"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__noise10mm__s6.json",
+      "group": "pyramid3 / agent_code noise 10 mm",
+      "seed": 6,
+      "mode": "budget_no_fault",
+      "terminal": "program budget (4)",
+      "evidence": "Program budget exhausted (4 programs)"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__noise10mm__s9.json",
+      "group": "pyramid3 / agent_code noise 10 mm",
+      "seed": 9,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "3 refused commands"
+    },
+    {
+      "file": "agent_code__none__gpt-6-luna__random__noise5mm__s13.json",
+      "group": "pyramid3 / agent_code noise 5 mm",
+      "seed": 13,
+      "mode": "motion_infeasible",
+      "terminal": "program budget (4)",
+      "evidence": "4 refused commands"
+    },
+    {
       "file": "agent_code__none__gpt-6-luna__random__s12.json",
       "group": "pyramid3 / agent_code",
       "seed": 12,
       "mode": "motion_infeasible",
       "terminal": "program budget (4)",
       "evidence": "5 refused commands; holding cup_right when it stopped"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__noise10mm__s12.json",
+      "group": "pyramid3 / agent_direct noise 10 mm",
+      "seed": 12,
+      "mode": "off_target",
+      "terminal": "task_complete",
+      "evidence": "cup_top ended 24 mm from s1_0"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__noise10mm__s3.json",
+      "group": "pyramid3 / agent_direct noise 10 mm",
+      "seed": 3,
+      "mode": "knocked_over",
+      "terminal": "agent declared done",
+      "evidence": "cup_left not upright at (0.364, -0.068)"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__noise10mm__s9.json",
+      "group": "pyramid3 / agent_direct noise 10 mm",
+      "seed": 9,
+      "mode": "knocked_over",
+      "terminal": "agent declared done",
+      "evidence": "cup_right not upright at (1.128, 0.263)"
+    },
+    {
+      "file": "agent_direct__none__gpt-6-luna__random__noise5mm__s18.json",
+      "group": "pyramid3 / agent_direct noise 5 mm",
+      "seed": 18,
+      "mode": "knocked_over",
+      "terminal": "agent declared done",
+      "evidence": "cup_right not upright at (-0.334, -0.175)"
     },
     {
       "file": "agent_direct__none__gpt-6-luna__random__s24.json",
@@ -162,8 +242,24 @@
     }
   ],
   "counts": {
+    "pyramid3 / agent_code noise 10 mm": {
+      "knocked_over": 2,
+      "noise_misread": 1,
+      "budget_no_fault": 1,
+      "motion_infeasible": 1
+    },
+    "pyramid3 / agent_code noise 5 mm": {
+      "motion_infeasible": 1
+    },
     "pyramid3 / agent_code": {
       "motion_infeasible": 1
+    },
+    "pyramid3 / agent_direct noise 10 mm": {
+      "off_target": 1,
+      "knocked_over": 2
+    },
+    "pyramid3 / agent_direct noise 5 mm": {
+      "knocked_over": 1
     },
     "pyramid3 / agent_direct": {
       "motion_infeasible": 1,
@@ -188,9 +284,13 @@
   },
   "totals": {
     "pyramid3 / agent_code+author": 25,
+    "pyramid3 / agent_code noise 10 mm": 12,
+    "pyramid3 / agent_code noise 5 mm": 18,
     "pyramid3 / agent_code": 25,
     "pyramid3 / agent_code (sol)": 25,
     "pyramid3 / agent_direct+author": 25,
+    "pyramid3 / agent_direct noise 10 mm": 13,
+    "pyramid3 / agent_direct noise 5 mm": 19,
     "pyramid3 / agent_direct": 25,
     "pyramid3 / agent_direct (sol)": 25,
     "pyramid3 / skills noise 10 mm": 25,

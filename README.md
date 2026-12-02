@@ -306,17 +306,21 @@ Each failed episode is classified from its last recorded state snapshot (the ski
 observation, or the state in the baseline's last prompt), its true final slot errors, its
 refused commands and its stop reason.
 
-| task / condition | failed / 25 | tilted on stack | knocked over | noise misread a placed cup | motion refused (IK), never recovered |
-|---|---|---|---|---|---|
-| pyramid3 / skills | 0 | 0 | 0 | – | 0 |
-| pyramid3 / agent_direct | 3 | 1 | 1 | – | 1 |
-| pyramid3 / agent_code | 1 | 0 | 0 | – | 1 |
-| pyramid3 / hinted and sol baselines (4 groups) | 0 | 0 | 0 | – | 0 |
-| pyramid6 / skills | 1 | 0 | 0 | – | 1 |
-| pyramid6 / agent_direct | 3 | 0 | 2 | – | 1 |
-| pyramid6 / agent_code | 8 | 0 | 0 | – | 8 |
-| pyramid3 / skills, 5 mm noise | 0 | 0 | 0 | 0 | 0 |
-| pyramid3 / skills, 10 mm noise | 4 | 1 | 0 | 2 | 1 |
+| task / condition | failed / episodes | tilted on stack | knocked over | released off target | noise misread a placed cup | motion refused (IK), never recovered | budget, no physical fault |
+|---|---|---|---|---|---|---|---|
+| pyramid3 / skills | 0 / 25 | 0 | 0 | 0 | – | 0 | 0 |
+| pyramid3 / agent_direct | 3 / 25 | 1 | 1 | 0 | – | 1 | 0 |
+| pyramid3 / agent_code | 1 / 25 | 0 | 0 | 0 | – | 1 | 0 |
+| pyramid3 / hinted and sol baselines (4 groups) | 0 / 100 | 0 | 0 | 0 | – | 0 | 0 |
+| pyramid6 / skills | 1 / 25 | 0 | 0 | 0 | – | 1 | 0 |
+| pyramid6 / agent_direct | 3 / 25 | 0 | 2 | 0 | – | 1 | 0 |
+| pyramid6 / agent_code | 8 / 25 | 0 | 0 | 0 | – | 8 | 0 |
+| pyramid3 / skills, 5 mm noise | 0 / 25 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pyramid3 / agent_direct, 5 mm noise | 1 / 19 | 0 | 1 | 0 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 5 mm noise | 1 / 18 | 0 | 0 | 0 | 0 | 1 | 0 |
+| pyramid3 / skills, 10 mm noise | 4 / 25 | 1 | 0 | 0 | 2 | 1 | 0 |
+| pyramid3 / agent_direct, 10 mm noise | 3 / 13 | 0 | 2 | 1 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 10 mm noise | 5 / 12 | 0 | 2 | 0 | 1 | 1 | 1 |
 
 How they ended: agent_code always by exhausting its 4 programs, typically while holding a cup
 after 4–10 IK-refused moves; agent_direct by its 30-call budget, except pyramid6 seed 18, which
@@ -332,7 +336,28 @@ that episode rerun.
 
 Seeded Gaussian noise on each cup's estimated x and y, redrawn at every observation and used
 for decisions, feasibility checks and motion targets (`--obs-noise`; success is judged on true
-poses). Skills on pyramid3: **25/25 at 5 mm, 21/25 at 10 mm.**
+poses). For the skills policy it perturbs the World estimate; for the baselines, the state
+`get_state` returns (what the agent sees and computes targets from). pyramid3, gpt-6-luna.
+The baseline noise runs were stopped at about 25 episodes per noise level (both baselines
+together), so they cover fewer seeds than the skills runs; paired rows use only shared seeds.
+
+| policy | no noise | 5 mm | 10 mm | model wait / ep at 10 mm |
+|---|---|---|---|---|
+| **skills** | 25/25 [0.87, 1.00] | **25/25** [0.87, 1.00] | **21/25** [0.65, 0.94] | **0.90 s** |
+| agent_direct | 22/25 [0.70, 0.96] | 18/19 [0.75, 0.99] | 10/13 [0.50, 0.92] | 37.7 s |
+| agent_code | 24/25 [0.81, 0.99] | 17/18 [0.74, 0.99] | 7/12 [0.32, 0.81] | 38.4 s |
+
+| paired vs skills, same noise and seeds | seeds | skills-only / baseline-only | McNemar p | model-wait ratio | episode-time ratio |
+|---|---|---|---|---|---|
+| direct, 5 mm | 19 | 1 / 0 | 1.00 | 38× [29, 52] | 3.1× |
+| code, 5 mm | 18 | 1 / 0 | 1.00 | 21× [17, 27] | 2.1× |
+| direct, 10 mm | 13 | 3 / 2 | 1.00 | 38× [29, 111] | 3.8× |
+| code, 10 mm | 12 | 4 / 1 | 0.38 | 46× [29, 82] | 3.5× |
+
+Every policy degrades at 10 mm; on the seeds both ran, skills succeeded on 11/13 (vs
+agent_direct 10/13) and 10/12 (vs agent_code 7/12). None of these differences is significant
+at this sample size. Noise does not slow the skills policy (0.90 s wait at every level), while
+agent_code's wait more than doubles at 10 mm (15 → 38 s) as it rewrites failed programs.
 
 Does confidence predict failure? **Inconclusive.** No condition reaches the 5-failure threshold
 set in advance: 0 failures noise-free and at 5 mm; at 10 mm, 4 failed episodes but only 2
@@ -358,7 +383,8 @@ success probability.
   the per-step model. gpt-6-sol is the strongest and fastest baseline (25/25, 9.9–13.6 s wait);
   the latency gap holds against it (13–16×) but is the narrowest. Against hinted luna
   agent_code, authoring takes about 18 episodes to pay back in dollars. And 10 mm noise drops
-  skills to 21/25; the baselines were not run with noise.
+  skills to 21/25; the baselines drop as far or further (10/13 and 7/12), but those runs are
+  smaller and no noisy difference is significant.
 
 ### Threats to validity
 
