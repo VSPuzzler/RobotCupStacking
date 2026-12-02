@@ -264,7 +264,7 @@ FIXED_PLAN_OPTIONS = ("approach", "lower", "grasp", "lift", "transport", "releas
                       "align_x", "align_y", "reobserve")
 
 
-def decision_panel(img, event, model, progress, reveal, top=6, universe=None):
+def decision_panel(img, event, model, progress, reveal, top=6, universe=None, column=None):
     """Probability bars over the offered options; the chosen one highlighted once revealed.
 
     With `universe`, every action in it is listed in that fixed order; actions not offered at
@@ -277,9 +277,10 @@ def decision_panel(img, event, model, progress, reveal, top=6, universe=None):
     else:
         probs = sorted(offered.items(), key=lambda kv: -kv[1])[:top]
     arm = event.get("arm") or event["choice"].partition("(")[2].split(",")[0]
-    pw, rh = 560, (32 if universe else 40)
+    pw, rh = (column - 40 if column else 560), (32 if universe else 40)
     ph = 70 + rh * len(probs) + (40 if universe else 14)
-    x0 = 28 if arm != "right" else W - 28 - pw
+    # In a side column the panel stays put; otherwise it sits over the acting arm.
+    x0 = W - column + 20 if column else (28 if arm != "right" else W - 28 - pw)
     y0 = 96
     im = Image.fromarray(img).convert("RGBA")
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -289,7 +290,8 @@ def decision_panel(img, event, model, progress, reveal, top=6, universe=None):
     sub = (f"chose 1 of {len(offered)} offered options" if reveal
            else f"scoring {len(offered)} offered options ...")
     d.text((x0 + 18, y0 + 40), sub, font=_font(16), fill=(190, 190, 190, 255))
-    bar_x, bar_w = x0 + 300, pw - 300 - 70
+    label_w = 170 if column else 300
+    bar_x, bar_w = x0 + label_w, pw - label_w - 70
     for r, (key, p) in enumerate(probs):
         y = y0 + 70 + r * rh
         chosen = reveal and key == event["choice"]
@@ -312,7 +314,7 @@ def decision_panel(img, event, model, progress, reveal, top=6, universe=None):
 
 
 def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, verbose=True,
-           show_hold=0.0, panel_after=1.5, all_options=False):
+           show_hold=0.0, panel_after=1.5, all_options=False, panel_column=0):
     run = json.loads(Path(run_path).read_text())
     rec, out, task = replay(run)
     c, m = run["comparison"], run["metrics"]
@@ -320,7 +322,10 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
     t0 = 1.0                                           # after the initial settle, as in the metrics
     # The timed episode ends after the robot's last motion; the final settle check is not timed.
     tl = timeline(rec.frames, rec.events, speed, t0, show_hold=show_hold, t_end=t0 + m["robot_motion_s"])
-    renderer = Renderer(task)
+    # panel_column > 0: the 3D view is rendered narrower and the right `panel_column` pixels
+    # are a plain column for the decision panel, so it never covers the robot.
+    renderer = (Renderer(task, eye=(1.62, -0.40, 0.92), target=(0.26, 0.0, 0.14), width=W - panel_column)
+                if panel_column else Renderer(task))
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
            "-movflags", "+faststart", str(out_path)]
@@ -332,7 +337,12 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
         waiting = phase == "wait"
         since = 0 if phase not in ("move", "settle") else since + 1
         if i not in cache:
-            cache = {i: renderer.frame(rec.frames[i][1])}
+            view = renderer.frame(rec.frames[i][1])
+            if panel_column:
+                canvas = np.full((H, W, 3), 245, np.uint8)
+                canvas[:, :W - panel_column] = view
+                view = canvas
+            cache = {i: view}
         if ev is not None:
             calls_so_far = ev + 1
         wait_total = sum(e["latency"] for e in rec.events[:calls_so_far]) - (
@@ -348,12 +358,13 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
         frame = overlay(cache[i], title, subtitle or f"pyramid3, seed {c['seed']}  ·  per-step model {model}",
                         f"{elapsed:5.1f} s", status, waiting, stats)
         if ev is not None and rec.events[ev].get("probabilities") and (
-                phase in ("wait", "show") or (phase == "move" and since < panel_after * FPS)):
+                phase in ("wait", "show") or panel_column   # in a column it never covers the scene
+                or (phase == "move" and since < panel_after * FPS)):
             frame = decision_panel(frame, rec.events[ev], model,
                                    progress if phase == "wait" else 1.0,
                                    reveal=phase != "wait" and (phase == "move" or progress > 0.35),
                                    universe=FIXED_PLAN_OPTIONS if all_options and c["condition"] == "fixed_plan"
-                                   else None)
+                                   else None, column=panel_column or None)
         proc.stdin.write(frame.tobytes())
         last = frame
         if verbose and n % 300 == 0:
@@ -388,11 +399,14 @@ def main():
     ap.add_argument("--speed", type=float, default=2.0, help="playback speed (integer steps)")
     ap.add_argument("--show-decisions", type=float, default=0.0, metavar="SECONDS",
                     help="pause this long (clock stopped) after each Decisions call to show the options")
+    ap.add_argument("--panel-column", type=int, default=0, metavar="PX",
+                    help="reserve this many pixels on the right for the decision panel (e.g. 420)")
     ap.add_argument("--all-options", action="store_true",
                     help="fixed-plan episodes: list every action each step, greying the ones not offered")
     args = ap.parse_args()
     print(json.dumps(render(args.episode, args.out, args.title, args.subtitle, args.speed,
-                            show_hold=args.show_decisions, all_options=args.all_options), indent=2))
+                            show_hold=args.show_decisions, all_options=args.all_options,
+                            panel_column=args.panel_column), indent=2))
     return 0
 
 
