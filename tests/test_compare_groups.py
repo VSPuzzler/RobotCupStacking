@@ -37,8 +37,8 @@ def test_luna_skills_pair_against_sol_and_hinted_baselines_but_not_noisy_skills(
         ("skills", "generated_pyramid3.json", "gpt-6-luna", 0.005),
         ("agent_direct", "none", "gpt-6-luna", 0.0), ("agent_direct", "none", "gpt-6-sol", 0.0),
         ("agent_direct", "author", "gpt-6-luna", 0.0)}
-    # Only the noise-free skills group is paired, against all three baselines.
-    assert len(pairs) == 3
+    # The noisy skills group has no equally noisy baseline here: only noise-free pairs.
+    assert len(pairs) == 3 and all(p["obs_noise"] == 0.0 for p in pairs)
     by = {(p["baseline"], p["baseline_model"]): p for p in pairs}
     sol = by[("agent_direct/none", "gpt-6-sol")]
     assert sol["skills_model"] == "gpt-6-luna" and sol["paired_seeds"] == 4
@@ -145,3 +145,18 @@ def test_single_option_steps_skip_the_model_and_are_not_counted_as_calls(monkeyp
     assert m["calls"] == 0 and m["api_time_s"] == 0
     from cupstack import confidence
     assert confidence.records(out) == []
+
+
+def test_noisy_groups_pair_only_at_the_same_noise_level():
+    runs = []
+    for seed in range(3):
+        runs += [_run("skills", seed, api=0.5), _run("agent_direct", seed, api=5.0),
+                 _run("skills", seed, api=0.6, noise=0.01, success=seed != 0),
+                 _run("agent_direct", seed, api=9.0, noise=0.01, success=seed == 0),
+                 _run("agent_direct", seed, api=7.0, noise=0.005)]
+    rows, pairs = compare.summarise(runs)
+    by = {p["obs_noise"]: p for p in pairs}
+    assert sorted(by) == [0.0, 0.01]                                # 5 mm baseline has no skills partner
+    assert by[0.01]["api_time_ratio_median"] == pytest.approx(15.0)
+    assert (by[0.01]["skills_only"], by[0.01]["baseline_only"]) == (2, 1)
+    assert by[0.0]["api_time_ratio_median"] == pytest.approx(10.0)

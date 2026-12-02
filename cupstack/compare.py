@@ -334,8 +334,8 @@ def paired(runs, rows, prices=None):
     """skills vs every other group on the seeds both ran (same task and starts).
 
     Groups are (condition, variant, model, obs_noise), so a gpt-6-luna skills run is also
-    compared against a gpt-6-sol baseline or a hinted baseline on the same seeds. Only
-    noise-free skills groups are paired against baselines (baselines run without noise)."""
+    compared against a gpt-6-sol baseline or a hinted baseline on the same seeds. Groups are
+    paired only at the same observation-noise level (noisy skills vs equally noisy baselines)."""
     by = {}
     for run in runs:
         c = run["comparison"]
@@ -344,10 +344,10 @@ def paired(runs, rows, prices=None):
     out = []
     for (task, starts), conds in sorted(by.items()):
         for (sc, sv, sm, sn), skills in sorted(conds.items()):
-            if sc != "skills" or sn:
+            if sc != "skills":
                 continue
             for (oc, ov, om, on), other in sorted(conds.items()):
-                if oc == "skills" or on:
+                if oc == "skills" or on != sn:
                     continue
                 seeds = sorted(set(skills) & set(other))
                 if not seeds:
@@ -362,7 +362,8 @@ def paired(runs, rows, prices=None):
                 ties = sum(a["api_time_s"] == b["api_time_s"] for a, b in zip(s, o))
                 row = {
                     "task": task, "starts": starts, "skills": sv, "skills_model": sm,
-                    "baseline": f"{oc}/{ov}", "baseline_model": om, "paired_seeds": len(seeds),
+                    "baseline": f"{oc}/{ov}", "baseline_model": om, "obs_noise": sn,
+                    "paired_seeds": len(seeds),
                     "both_succeed": sum(a["success"] and b["success"] for a, b in zip(s, o)),
                     "skills_only": only_s, "baseline_only": only_o,
                     "neither": sum(not a["success"] and not b["success"] for a, b in zip(s, o)),
@@ -374,16 +375,16 @@ def paired(runs, rows, prices=None):
                     "skills_faster_api": f"{faster}/{len(seeds) - ties}",
                     "sign_test_p": binom_two_sided(faster, len(seeds) - ties),
                 }
-                row.update(_break_even(rows, task, starts, (sv, sm), (oc, ov, om)))
+                row.update(_break_even(rows, task, starts, (sv, sm), (oc, ov, om), sn))
                 out.append(row)
     return out
 
 
-def _break_even(rows, task, starts, skills_key, other_key):
+def _break_even(rows, task, starts, skills_key, other_key, noise=0.0):
     """Episodes after which the one-time authoring call has paid for itself."""
     def get(c, v, m):
         return next((r for r in rows if (r["task"], r["condition"], r["variant"], r["model"], r["starts"],
-                                         r.get("obs_noise", 0.0)) == (task, c, v, m, starts, 0.0)), None)
+                                         r.get("obs_noise", 0.0)) == (task, c, v, m, starts, noise)), None)
     s, o = get("skills", *skills_key), get(*other_key)
     out = {"break_even_episodes_api_time": None, "break_even_episodes_cost": None}
     if not s or not o or not s.get("authoring"):
@@ -417,7 +418,8 @@ GROUP_COLUMNS = (
     ("tokens_per_success", "tok / success"), ("cost_per_success_usd", "$ / success"),
 )
 PAIR_COLUMNS = (
-    ("task", "task"), ("starts", "starts"), ("baseline", "baseline"), ("baseline_model", "baseline model"),
+    ("task", "task"), ("starts", "starts"), ("obs_noise", "obs noise (m)"), ("baseline", "baseline"),
+    ("baseline_model", "baseline model"),
     ("paired_seeds", "seeds"),
     ("both_succeed", "both ok"), ("skills_only", "skills only"), ("baseline_only", "baseline only"),
     ("mcnemar_exact_p", "McNemar p"), ("api_time_ratio_median", "API time ratio"),
