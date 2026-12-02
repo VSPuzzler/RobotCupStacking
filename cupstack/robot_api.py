@@ -1,6 +1,6 @@
 """Raw robot interface for the agent-only baselines: pose goals, finger width, wait, state.
 
-This is everything a high-level agent gets to act with. There are no primitives, skills,
+This is everything a high-level agent gets to act with. There are no primitives,
 preconditions or interlocks here: a pose goal goes straight to the collision-aware IK
 (`ik.cartesian_path`) and the joint-trajectory controller (`DualArmSim.follow`).
 
@@ -20,7 +20,7 @@ import numpy as np
 
 from .ik import cartesian_path, joint_trajectory, top_down_pose
 from .scene import ARM_NAMES, HOME_YAW, Q_HOME, WSG_CLOSED, WSG_OPEN
-from .skills import World
+from .world import World
 
 WORKSPACE = {"x": (0.0, 0.85), "y": (-0.75, 0.75), "z": (0.0, 0.80)}   # grasp-frame box (m)
 SPEED = (0.05, 1.0)          # fraction of the joint velocity limits
@@ -47,9 +47,10 @@ def _finite(value):
 
 
 class RobotAPI:
-    def __init__(self, task, sim, prim, limits=None):
+    def __init__(self, task, sim, prim, limits=None, obs_noise=0.0, obs_noise_z=0.0, noise_seed=0):
         self.task, self.sim, self.prim = task, sim, prim
-        self.world = World(task, prim)
+        # Noise (off by default) is redrawn at each get_state.
+        self.world = World(task, prim, obs_noise, obs_noise_z, noise_seed)
         self.limits = limits or Limits()
         self.command_log = []
         self.home = {a: prim.ik.fk(a, Q_HOME[a]).translation().round(4).tolist() for a in ARM_NAMES}

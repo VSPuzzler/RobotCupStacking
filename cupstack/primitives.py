@@ -11,11 +11,9 @@ from pydrake.all import RigidTransform
 
 from .executor import DualArmSim
 from .ik import cartesian_path, joint_trajectory, shared_ik, top_down_pose
-from .scene import ARM_NAMES, CUP_HEIGHT, HOME_YAW, Q_HOME, WSG_CLOSED, WSG_OPEN
+from .scene import ARM_NAMES, HOME_YAW, Q_HOME, WSG_CLOSED, WSG_OPEN
 
-Z_SAFE = 0.32          # grasp-frame height for free-space transit (clears stacked cups)
-Z_GRASP = 0.055        # grasp-frame height when pinching a cup on the table (cup centre + 1 cm)
-GRASP_DZ = Z_GRASP - CUP_HEIGHT / 2   # grasp point relative to cup centre
+Z_SAFE = 0.32          # default grasp-frame height for free-space transit (clears stacked cups)
 
 
 @dataclass
@@ -118,7 +116,7 @@ class Primitives:
         """Scripted pick of `cup` and place with its centre at (target_xy, target_cup_z)."""
         cx, cy, _ = self.sim.cup_pose(cup).translation()
         spec = self.sim.cup_spec(cup)
-        z_grasp = spec.height / 2 + spec.grasp_dz        # Z_GRASP for the standard cup
+        z_grasp = spec.height / 2 + spec.grasp_dz        # 0.055 m for the standard cup
         steps = [
             lambda: self.approach(arm, (cx, cy), self.z_safe),
             lambda: self.lower(arm, self.z_safe - z_grasp),

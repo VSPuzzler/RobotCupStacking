@@ -1,0 +1,71 @@
+{
+  "groups": [
+    {
+      "task": "pyramid6",
+      "condition": "agent_direct",
+      "variant": "none",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 22,
+      "success_rate": 0.88,
+      "success_ci95": [
+        0.7,
+        0.958
+      ],
+      "calls_median": 14.0,
+      "call_latency_p50_s": 6.1,
+      "call_latency_p95_s": 10.257,
+      "api_time_median_s": 80.17,
+      "api_time_iqr_s": [
+        68.8,
+        102.7
+      ],
+      "first_call_median_s": 6.98,
+      "robot_motion_median_s": 79.1,
+      "episode_time_median_s": 161.5,
+      "waiting_fraction_median": 0.502,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 52945.0,
+      "output_tokens_median": 9404.0,
+      "tokens_per_success": 83455.0,
+      "cost_median_usd": 0.01131,
+      "cost_per_success_usd": 0.0152
+    },
+    {
+      "task": "pyramid6",
+      "condition": "agent_code",
+      "variant": "none",
+      "model": "gpt-6-luna",
+      "starts": "random",
+      "obs_noise": 0.0,
+      "n": 25,
+      "successes": 17,
+      "success_rate": 0.68,
+      "success_ci95": [
+        0.484,
+        0.828
+      ],
+      "calls_median": 2.0,
+      "call_latency_p50_s": 18.43,
+      "call_latency_p95_s": 28.005,
+      "api_time_median_s": 31.54,
+      "api_time_iqr_s": [
+        21.79,
+        67.32
+      ],
+      "first_call_median_s": 19.39,
+      "robot_motion_median_s": 60.9,
+      "episode_time_median_s": 91.9,
+      "waiting_fraction_median": 0.311,
+      "tokens_reported": "25/25",
+      "input_tokens_median": 6609.0,
+      "output_tokens_median": 4321.0,
+      "tokens_per_success": 20462.0,
+      "cost_median_usd": 0.00256,
+      "cost_per_success_usd": 0.00581
+    }
+  ],
+  "paired": []
+}

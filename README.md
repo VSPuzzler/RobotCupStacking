@@ -34,7 +34,13 @@ The original scripted evaluator does not explicitly measure stationarity.
 | `cupstack/primitives.py` | Primitive library: `approach, move_delta, lower, lift, grasp, release, retreat, transport, park, reobserve`; each returns a `PrimitiveResult` (ok, sim time, info) |
 | `cupstack/scripted_stack.py` | Scripted pyramid + success metrics |
 | `cupstack/decisions.py` | Decisions API client, answer validation, separate choice probability and API confidence |
-| `cupstack/decision_stack.py` | Observations, grounded primitive options, closed-loop execution, decision logs and replay |
+| `cupstack/decision_stack.py` | **The Decisions policy**: observations, grounded primitive options, closed-loop execution, decision logs |
+| `cupstack/task.py` | Task variants (3-cup, small-cup, mixed-size and 6-cup pyramids), seeded random starts |
+| `cupstack/world.py` | Measured scene state (poses, slot occupancy, holding), optional observation noise, settle check |
+| `cupstack/robot_api.py`, `agent_stack.py`, `agent_llm.py`, `agent_sandbox.py` | Agent-only baselines: an LLM drives the robot through raw commands or a program |
+| `cupstack/compare.py` | Paired, seeded, interleaved sweeps; statistics, prices, figure |
+| `cupstack/failures.py`, `confidence.py` | Failure-mode classifier; confidence (p_choice) analysis |
+| `cupstack/video.py` | Offline replay of a logged episode to MP4 with model-wait holds and a decision panel |
 
 ### Modelling choices / known simplifications
 - Cups are solid cylinders (r = 4 cm, h = 9 cm, 0.1 kg), compliant-hydroelastic, μ = 1. The top cup rests on the flat tops of two base cups spaced 10 cm apart (no nesting).
@@ -116,67 +122,146 @@ self-contained replay (generated HTML remains git-ignored).
 This verifies the fixed-start integration milestone with one live successful trial;
 reliability comparisons and confidence calibration remain later experiments.
 
-### Progress Update 3: generalisable primitives (Nov 19)
+### Simulation changes for the new tasks (Nov 19)
 
-Two-level action vocabulary, so the Decisions policy is no longer tied to one task:
-
-- **General primitives** (`cupstack/skills.py`): `move_to`, `move_linear`, `move_delta`,
-  `grasp`, `release`, `home`, `wait`, with targets given symbolically (the grasp point of a
-  cup, the top of a slot) and resolved from measured state at execution time.
-- **Skills**: parameterised sequences of general primitives with preconditions over a fixed
-  predicate vocabulary (`hand_empty`, `holding`, `slot_ready`, `fits`, `reachable`, ...).
-  They are hand-written (`HANDWRITTEN`) or **authored by an LLM** (`cupstack/skill_agent.py`,
-  `gpt-6-sol`, Responses API with a strict JSON schema) from the scene description alone.
-  Every library is validated; invalid ones are returned to the author with the error.
-- **Feasibility filter**: skill instances are offered only when their preconditions hold,
-  every arm/target pair is reachable, and the other arm is home (shared-workspace interlock).
-- **Low-level policy** (`cupstack/skill_stack.py`): `gpt-6-luna` Decisions call that picks
-  among grounded skill instances plus `wait`/`home`/`release`/`raise`. It chooses the cup,
-  arm and slot; nothing about order or arm assignment is fixed.
-
-Tasks (`cupstack/task.py`): `pyramid3` (original, unchanged), `pyramid3_small` (r = 3 cm,
-h = 7 cm), `pyramid3_mixed` (standard base, small top: size must match slot) and
-`pyramid6` (3 + 2 + 1).
-
-```sh
-python -m cupstack.skill_agent --task pyramid3                       # author a library
-python -m cupstack.skill_stack --task pyramid6 --skills results/skills/generated_pyramid3.json
-python -m cupstack.experiments trial --task pyramid6 --condition transfer
-python -m cupstack.experiments summary
-```
-
-**Live results** (`results/generalization/`, one trial per cell, pad gripper):
-
-| task | condition | success | decisions | sim time (s) | max error (mm) | median API (s) | mean p_choice |
-|---|---|---|---|---|---|---|---|
-| pyramid3 | fixed_plan | yes | 29 | 30.7 | 1.2 | 0.186 | 0.928 |
-| pyramid3 | handwritten | yes | 6 | 29.9 | 0.7 | 0.267 | 0.94 |
-| pyramid3 | generated | yes | 3 | 27.5 | 0.9 | 0.162 | 0.793 |
-| pyramid3_small | fixed_plan | yes | 27 | 30.7 | 0.8 | 0.187 | 0.976 |
-| pyramid3_small | handwritten | yes | 6 | 30.1 | 0.3 | 0.197 | 0.958 |
-| pyramid3_small | generated | yes | 3 | 27.4 | 1.2 | 0.188 | 0.86 |
-| pyramid3_small | transfer | yes | 3 | 27.5 | 1.2 | 0.37 | 0.823 |
-| pyramid3_mixed | fixed_plan | yes | 30 | 30.8 | 0.8 | 0.181 | 0.905 |
-| pyramid3_mixed | handwritten | yes | 7 | 30.4 | 0.4 | 0.169 | 0.871 |
-| pyramid3_mixed | generated | yes | 3 | 27.4 | 0.8 | 0.162 | 0.937 |
-| pyramid3_mixed | transfer | yes | 3 | 26.9 | 0.9 | 0.197 | 0.963 |
-| pyramid6 | fixed_plan | yes | 55 | 57.3 | 1.1 | 0.191 | 0.965 |
-| pyramid6 | handwritten | yes | 12 | 56.2 | 1.7 | 0.176 | 0.932 |
-| pyramid6 | generated | yes | 6 | 52.1 | 0.9 | 0.185 | 0.818 |
-| pyramid6 | transfer | yes | 6 | 50.3 | 0.9 | 0.228 | 0.858 |
-
-Conditions: `fixed_plan` = original task-specific primitives with fixed order/arms;
-`handwritten` = human pick/place skills; `generated` = LLM-authored skills for that task;
-`transfer` = the library authored once for `pyramid3`, reused unchanged. The LLM chose a
-single guarded pick-and-place skill (one decision per cup); for the mixed task it also added
-a `place_held` recovery skill. All 15 trials succeeded with max error <= 1.7 mm. This is one
-trial per cell, not a reliability or calibration study.
-
-Physics changes needed for the new tasks (the original `pyramid3` keeps the stock gripper):
+- **Task variants** (`cupstack/task.py`): `pyramid3` (original), `pyramid3_small`
+  (r = 3 cm, h = 7 cm), `pyramid3_mixed` (standard base, small top) and `pyramid6` (3 + 2 + 1).
 - **Pad gripper**: the stock WSG touches through four 1 mm spheres per finger; on a cylinder
-  only one touches, so a pinched cup pivots freely and swung about +-30 deg on long carries.
-  `gripper="pad"` removes the spheres and makes the finger boxes rigid-hydroelastic
-  (tilt < 2 deg).
+  only one touches, so a pinched cup pivots freely and swung about ±30° on long carries.
+  `gripper="pad"` removes the spheres and makes the finger boxes rigid-hydroelastic (tilt < 2°).
+  The original `pyramid3` keeps the stock gripper; every comparison run uses the pad gripper.
 - **IK jump limit**: Cartesian paths reject waypoint solutions that change any joint by more
   than 0.8 rad (a re-seeded IK solve could switch branches and whip the arm).
 - Slot occupancy requires the cup to be upright; `pyramid6` uses 4 cm base gaps.
+
+### Progress Update 4: paired latency / cost comparison (Nov 25)
+
+The question: does the **Decisions API policy** (gpt-6-luna choosing among grounded robot
+primitives, `decision_stack`) match **agent-only baselines** (gpt-6-luna driving the robot
+directly) on success, at lower model latency and cost?
+
+| | Decisions API policy | Agent-only baselines |
+|---|---|---|
+| What the model does each step | picks one offered, state-filtered primitive (multiple choice) | `direct`: emits ≤ 12 raw robot commands per call, re-called after each batch; `code`: writes a Python program against the raw commands, re-called if it ends early |
+| Output | a choice + probabilities (no output tokens billed) | JSON commands / a program (output tokens billed) |
+| Budget | 150 decisions | `direct`: 30 calls; `code`: 4 programs |
+| State | privileged scene/state JSON | the same |
+
+What is controlled (`cupstack/compare.py`):
+- **Same per-step model everywhere** (`gpt-6-luna`), plus a `gpt-6-sol` reference row for the baselines.
+- **Same scenes, paired by seed.** `task.randomize_starts` moves every cup up to 5 cm from its
+  nominal start, deterministically from (task, seed), rejecting crowded or unreachable draws
+  (real IK). Seed `i` is the same scene for every condition.
+- **Interleaved order**, so API latency drift affects all conditions alike; finished episodes
+  are skipped, so an interrupted sweep resumes.
+- **Matched metrics:** per-call latency (p50/p95); per episode: model calls, API time, robot
+  motion time, estimated episode time (motion + API time, since the sim pauses during calls),
+  fraction of time waiting, tokens, and dollars from `prices.json`.
+- **Statistics:** Wilson 95% CIs, exact McNemar on paired successes, per-seed time ratios with
+  bootstrap CIs, exact sign test.
+- **Fairness checks:** `--hints author` gives the baselines procedural guidance (grasp from
+  above, release just above the seat, rise before moving, park); `--model gpt-6-sol`.
+- **Observation noise:** `--obs-noise σ` adds seeded Gaussian noise (σ per axis, x and y) to
+  each cup's estimated position, redrawn at every observation; success is judged on true poses.
+  Implemented for the baselines; not yet for the Decisions policy.
+
+```sh
+python -m cupstack.compare preflight                            # 2 tiny live calls
+python -m cupstack.compare run --task pyramid3 --seeds 0-24     # decisions, agent_direct, agent_code
+python -m cupstack.compare run --task pyramid3 --seeds 0-24 --conditions agent_direct agent_code --hints author
+python -m cupstack.compare summary --task pyramid3 --prices prices.json
+python -m cupstack.failures
+```
+
+## Results (Nov 25 – Dec 2, 2026)
+
+**Status: the Decisions-policy sweep has not been run yet.** The comparison sweeps were
+originally run against an earlier hierarchical policy that has since been removed from the
+project; those runs were deleted with it. What remains are the agent-baseline results
+(below) and one Decisions-policy demo episode. The head-to-head tables need
+`python -m cupstack.compare run --task pyramid3 --seeds 0-24 --conditions decisions` (and
+`pyramid6`) before they can be written.
+
+Prices (`prices.json`, OpenAI Standard tier, checked 2026-11-25): gpt-6-luna $0.10 input /
+$0.01 cached / $0.125 cache write / $0.50 output per 1M tokens; gpt-6-sol $2.00 / $0.20 /
+$2.50 / $10.00. The Decisions API bills gpt-6-luna input only and does not charge output.
+
+### Decisions policy: demo episode (pyramid3, seed 8)
+
+One live episode (`results/primitives_demo/`), video `videos/5_decisions_primitives.mp4`:
+stacked in **33.2 s** (26.4 s robot motion), **27 Decisions calls**, **6.8 s** waiting on the
+model. On the same scene, agent_direct with gpt-6-luna failed after 30 calls (198 s waiting)
+and with gpt-6-sol succeeded in 58.0 s (4 calls, 15.9 s waiting). One episode; not a result.
+
+### Agent-only baselines (25 seeds per row, random starts, pad gripper)
+
+| task | policy | model | success [95% CI] | calls | call p50 | model wait / ep | episode | $ / success |
+|---|---|---|---|---|---|---|---|---|
+| pyramid3 | agent_direct | luna | 22/25 [0.70, 0.96] | 7 | 6.03 s | 39.0 s | 76.3 s | $0.0101 |
+| pyramid3 | agent_code | luna | 24/25 [0.81, 0.99] | 1 | 12.9 s | 15.0 s | 48.1 s | $0.0017 |
+| pyramid3 | agent_direct + hints | luna | 25/25 [0.87, 1.00] | 3 | 5.22 s | 15.5 s | 45.2 s | $0.0020 |
+| pyramid3 | agent_code + hints | luna | 25/25 [0.87, 1.00] | 1 | 12.1 s | 12.4 s | 42.0 s | $0.0013 |
+| pyramid3 | agent_direct | sol | 25/25 [0.87, 1.00] | 3 | 4.29 s | 13.6 s | 51.6 s | $0.0372 |
+| pyramid3 | agent_code | sol | 25/25 [0.87, 1.00] | 1 | 8.91 s | 9.87 s | 54.9 s | $0.0209 |
+| pyramid6 | agent_direct | luna | 22/25 [0.70, 0.96] | 14 | 6.10 s | 80.2 s | 161.5 s | $0.0152 |
+| pyramid6 | agent_code | luna | 17/25 [0.48, 0.83] | 2 | 18.4 s | 31.5 s | 91.9 s | $0.0058 |
+
+With procedural guidance the luna baselines reach 25/25 on pyramid3, so their unhinted
+failures are mostly missing know-how rather than the model. gpt-6-sol is perfect and the
+fastest baseline per episode. From 3 to 6 cups, agent_direct's model wait doubles (39 → 80 s).
+
+### Observation noise (agent baselines, pyramid3, 25 seeds each)
+
+| policy | no noise | σ = 5 mm | σ = 10 mm | model wait / ep at 10 mm |
+|---|---|---|---|---|
+| agent_direct (luna) | 22/25 | 24/25 | 19/25 | 38.5 s |
+| agent_code (luna) | 24/25 | 24/25 | 13/25 | 45.8 s |
+
+σ is per axis; the radial error is larger (median 1.18σ, 95% within 2.45σ, i.e. 24.5 mm at
+10 mm against a 20 mm placement tolerance). At 10 mm, agent_code's model wait triples
+(15 → 46 s) as it rewrites failed programs.
+
+### Failure modes (`cupstack/failures.py`, `results/comparison/failures.md`)
+
+Each failed episode is classified from its last recorded state (the state in the baseline's
+last prompt), its true final slot errors, its refused commands and its stop reason.
+
+| task / condition | failed / 25 | tilted on stack | knocked over | released off target | noise misread a placed cup | motion refused (IK), never recovered | budget, no physical fault |
+|---|---|---|---|---|---|---|---|
+| pyramid3 / agent_direct | 3 | 1 | 1 | 0 | – | 1 | 0 |
+| pyramid3 / agent_code | 1 | 0 | 0 | 0 | – | 1 | 0 |
+| pyramid3 / hinted and sol baselines (4 groups) | 0 / 100 | 0 | 0 | 0 | – | 0 | 0 |
+| pyramid6 / agent_direct | 3 | 0 | 2 | 0 | – | 1 | 0 |
+| pyramid6 / agent_code | 8 | 0 | 0 | 0 | – | 8 | 0 |
+| pyramid3 / agent_direct, 5 mm | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 5 mm | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
+| pyramid3 / agent_direct, 10 mm | 6 | 0 | 5 | 1 | 0 | 0 | 0 |
+| pyramid3 / agent_code, 10 mm | 12 | 0 | 5 | 3 | 1 | 1 | 2 |
+
+agent_code always ends by exhausting its 4 programs, typically while holding a cup after
+several IK-refused moves; agent_direct by its 30-call budget, or by declaring done too early.
+
+### Confidence
+
+`cupstack/confidence.py` measures whether the Decisions policy's `p_choice` and
+`api_confidence` predict a failed action or episode (AUROC with an episode-level bootstrap CI,
+10-bin reliability diagram, ECE; flagged as not meaningful below 5 failures). It runs on
+`decisions__*` episodes, so it has no results until the Decisions-policy sweep exists.
+
+### Videos (`videos/`, rendered offline by `cupstack/video.py`)
+
+All on pyramid3, seed 8, 2× speed; the clock is episode time (motion + measured model wait):
+`2_baseline_luna_fails.mp4`, `3_baseline_sol_slow.mp4`, and `5_decisions_primitives.mp4`
+(the Decisions policy, with a side panel of every action's probability at each decision).
+
+### Threats to validity
+
+- **Simulation only**, with exact observations except in the noise runs; no perception,
+  hardware or disturbances.
+- **Privileged state** for every policy (exact poses, slot occupancy, holding flags).
+- **Latency measured from our network**, in one session; episode time adds API time to
+  simulated motion time, assuming the robot waits for each call.
+- **25 seeds per condition**; Wilson CIs are wide (25/25 has a lower bound of 0.87).
+- **Budgets shape baseline failures**; larger budgets trade success against latency and cost.
+- **The Decisions policy fixes cup order and arm assignment** (its plan is given); the
+  baselines choose those themselves.

@@ -20,6 +20,7 @@ class Decision:
     probabilities: dict
     api_latency_s: float
     response_id: str | None = None
+    usage: dict | None = None           # raw usage object, when the API returns one
 
 
 def parse_answer(response, options, latency=0.0):
@@ -45,7 +46,7 @@ def parse_answer(response, options, latency=0.0):
         if not math.isclose(sum(probabilities.values()), 1.0, abs_tol=1e-3):
             raise ValueError("option probabilities do not sum to one")
         return Decision(choice, probabilities[choice], confidence, probabilities,
-                        latency, response.get("id"))
+                        latency, response.get("id"), response.get("usage"))
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise DecisionError(f"Invalid Decisions response: {exc}") from exc
 

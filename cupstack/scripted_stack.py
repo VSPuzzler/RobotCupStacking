@@ -4,13 +4,14 @@
 """
 import argparse
 import json
+from pathlib import Path
 import time
 
 import numpy as np
 
 from .executor import DualArmSim
 from .primitives import Primitives
-from .task import SETTLE, TOL, TASKS, get_task, pyramid3
+from .task import TASKS, get_task, pyramid3
 
 # Original three-cup experiment (kept as module constants for existing callers).
 _DEFAULT = pyramid3()
@@ -62,11 +63,12 @@ def main():
         meshcat.StartRecording(set_visualizations_while_recording=False)
     out = run(meshcat, task=get_task(args.task))
     if meshcat is not None:
-        meshcat.StopRecording(); meshcat.PublishRecording()
-        open(args.html, "w").write(meshcat.StaticHtml())
+        meshcat.StopRecording()
+        meshcat.PublishRecording()
+        Path(args.html).write_text(meshcat.StaticHtml())
     print(json.dumps({k: v for k, v in out.items() if k != "primitive_log"}, indent=2))
     if args.json:
-        json.dump(out, open(args.json, "w"), indent=2)
+        Path(args.json).write_text(json.dumps(out, indent=2))
     return 0 if out["success"] else 1
 
 

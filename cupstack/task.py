@@ -5,6 +5,7 @@ any `TaskSpec`. `pyramid3` reproduces the original fixed-start three-cup experim
 exactly (same cup names, sizes, starts, targets and arm plan).
 """
 from dataclasses import dataclass, field, replace
+import zlib
 
 import numpy as np
 
@@ -14,6 +15,8 @@ Z_SAFE_MIN = 0.32        # default free-space transit height of the grasp frame
 GRASP_Z_MIN = 0.05       # lowest grasp-frame height above a cup's bottom face (finger/table clearance)
 TOL = 0.02               # placement tolerance (m)
 SETTLE = 3.0             # cups must stay put this long after the final release (s)
+START_JITTER = 0.05      # randomized starts: max displacement per axis from the nominal start (m)
+START_CLEARANCE = 0.03   # randomized starts: min wall-to-wall gap to other cups and to slots (m)
 
 
 @dataclass(frozen=True)
@@ -184,6 +187,54 @@ def get_task(name, gripper=None):
         raise ValueError(f"Unknown task {name!r}; choose from {sorted(TASKS)}")
     task = TASKS[name]()
     return task if gripper is None else replace(task, gripper=gripper)
+
+
+def randomize_starts(task, seed, jitter=START_JITTER, clearance=START_CLEARANCE, check=None,
+                     max_draws=2000):
+    """The same task with each cup's start moved uniformly by up to `jitter` in x and y.
+
+    The draw depends only on (task name, seed, jitter), so every condition of a comparison
+    sees exactly the same scene for a given seed (paired trials). A draw is rejected if two
+    cups come closer than `clearance` wall to wall, a cup comes within `clearance` of any
+    slot footprint, or a cup leaves the reach of the arm the reference plan uses for it.
+    `check(task) -> bool` can add a stricter test (for example real IK); rejected draws are
+    re-sampled from the same generator, so the result stays deterministic.
+    """
+    if jitter < 0 or clearance < 0:
+        raise ValueError("jitter and clearance must be non-negative")
+    rng = np.random.default_rng([int(seed), zlib.crc32(task.name.encode()), int(round(jitter * 1e4))])
+    arm_of = {cup: arm for arm, cup in task.plan}
+    slot_r = {n: max(c.radius for c in task.cups.values() if c.size == s.size)
+              for n, s in task.slots.items()}
+    for draw in range(max_draws):
+        starts = {c: (round(float(x + rng.uniform(-jitter, jitter)), 4),
+                      round(float(y + rng.uniform(-jitter, jitter)), 4))
+                  for c, (x, y) in task.starts.items()}
+        if not starts_valid(task, starts, arm_of, slot_r, clearance):
+            continue
+        out = replace(task, starts=starts, extra={**task.extra, "start_seed": int(seed),
+                                                  "start_jitter_m": jitter, "start_draws": draw + 1})
+        if check is None or check(out):
+            return out
+    raise ValueError(f"no valid start configuration for {task.name} seed {seed} in {max_draws} draws")
+
+
+def starts_valid(task, starts, arm_of=None, slot_r=None, clearance=START_CLEARANCE):
+    arm_of = arm_of or {cup: arm for arm, cup in task.plan}
+    slot_r = slot_r or {n: max(c.radius for c in task.cups.values() if c.size == s.size)
+                        for n, s in task.slots.items()}
+    cups = list(starts)
+    for i, a in enumerate(cups):
+        ra = task.cups[a].radius
+        if a in arm_of and not arm_reaches(arm_of[a], starts[a]):
+            return False
+        for b in cups[i + 1:]:
+            if distance(starts[a], starts[b]) < ra + task.cups[b].radius + clearance:
+                return False
+        for name, slot in task.slots.items():
+            if distance(starts[a], slot.xyz[:2]) < ra + slot_r[name] + clearance:
+                return False
+    return True
 
 
 def cup_sdf(spec: CupSpec) -> str:

@@ -1,6 +1,6 @@
 """Model client for the agent-only baselines: one structured-output call, with usage accounting.
 
-Uses the same Responses API request shape as `skill_agent.SkillAuthor` (strict JSON schema),
+Uses the Responses API with a strict JSON schema,
 through the same dependency-free HTTP helper. Every call returns the parsed JSON reply and a
 `CallRecord` holding latency and token counts, so episodes can later be compared on latency
 and on success per unit API cost. No prices are stored here: only tokens.
@@ -12,9 +12,22 @@ import statistics
 import time
 
 from .decisions import DecisionError, post_json
-from .skill_agent import _output_text
 
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")   # model-dependent support
+
+
+def _output_text(response):
+    """The text of a Responses API reply (raises DecisionError on a refusal or no text)."""
+    if isinstance(response.get("output_text"), str):
+        return response["output_text"]
+    for item in response.get("output", []):
+        if item.get("type") == "message":
+            for part in item.get("content", []):
+                if part.get("type") == "output_text":
+                    return part["text"]
+                if part.get("type") == "refusal":
+                    raise DecisionError("Model refused")
+    raise DecisionError("Model returned no text output")
 
 
 @dataclass
@@ -25,6 +38,7 @@ class CallRecord:
     response_id: str | None = None
     input_tokens: int = 0
     cached_input_tokens: int = 0
+    cache_write_tokens: int = 0     # part of input_tokens; billed at the cache-write rate
     output_tokens: int = 0
     reasoning_tokens: int = 0       # part of output_tokens
     usage: dict = field(default_factory=dict)   # raw usage object as returned
@@ -38,6 +52,7 @@ def token_counts(usage):
     return {
         "input_tokens": int(usage.get("input_tokens") or 0),
         "cached_input_tokens": int((usage.get("input_tokens_details") or {}).get("cached_tokens") or 0),
+        "cache_write_tokens": int((usage.get("input_tokens_details") or {}).get("cache_write_tokens") or 0),
         "output_tokens": int(usage.get("output_tokens") or 0),
         "reasoning_tokens": int((usage.get("output_tokens_details") or {}).get("reasoning_tokens") or 0),
     }
@@ -47,7 +62,8 @@ def summarise(records):
     """Episode totals over a list of CallRecord."""
     lat = [r.api_latency_s for r in records]
     out = {"calls": len(records), "models": sorted({r.model for r in records})}
-    for key in ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_tokens"):
+    for key in ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens",
+                "reasoning_tokens"):
         out[key] = sum(getattr(r, key) for r in records)
     out["latency_total_s"] = round(sum(lat), 4)
     out["latency_median_s"] = round(statistics.median(lat), 4) if lat else None
@@ -63,7 +79,7 @@ def _retryable(exc):
 class ResponsesLLM:
     """`complete_json(prompt, schema_name, schema)` -> (reply dict, CallRecord)."""
 
-    def __init__(self, model="gpt-6-sol", api_key=None, timeout=180.0, retries=2,
+    def __init__(self, model="gpt-6-luna", api_key=None, timeout=180.0, retries=2,
                  reasoning_effort=None):
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
         if not self.api_key:

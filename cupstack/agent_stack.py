@@ -1,6 +1,6 @@
 """Agent-only baselines: one high-level LLM agent drives the robot directly.
 
-No Decisions API, no primitives, no skills, no feasibility filter. The agent acts through
+No Decisions API, no primitives, no feasibility filter. The agent acts through
 the four raw calls of `robot_api.RobotAPI` (pose goal -> IK -> controller, finger width,
 wait, state) and sees the same privileged scene/state JSON as the other policies.
 
@@ -29,7 +29,7 @@ from .robot_api import (
     DEFAULT_SPEED, MAX_WAIT, SPEED, WORKSPACE, BudgetExceeded, Limits, RobotAPI, RobotHandle,
 )
 from .scripted_stack import make_sim
-from .skill_stack import evaluate
+from .world import evaluate
 from .task import TASKS, get_task
 
 MODES = ("direct", "code")
@@ -80,9 +80,9 @@ Goal
 within {tol:g} m of the slot's xyz and no hand is holding a cup; this must still be true {settle:g} s later.
 """
 
-# The procedural advice the hierarchical system's skill author receives (skill_agent.AUTHOR_PROMPT,
-# "Physical facts you must respect"), reworded for this interface, plus what its primitives build in
-# (transit at the safe height, slower carries). Off by default.
+# Procedural guidance for the agent (grasp, transit, place, release, retreat, ordering, carry
+# speed): the same physical facts the Decisions policy's primitives build in. Off by default;
+# used as a fairness check (`--hints author`).
 HINTS = """
 Guidance
 - A cup is held when the grasp frame is at the cup's grasp point (its centre plus its grasp offset) and the \
@@ -305,12 +305,13 @@ def _run_code(llm, api, task, prefix, log, records, max_replans, verbose, wall_l
 
 
 def run(llm, task, mode="direct", hints="none", meshcat=None, max_turns=30, max_commands_per_turn=12,
-        max_replans=3, limits=None, verbose=True, program_wall_limit=900.0):
+        max_replans=3, limits=None, verbose=True, program_wall_limit=900.0,
+        obs_noise=0.0, obs_noise_z=0.0, noise_seed=0):
     if mode not in MODES or hints not in HINT_MODES:
         raise ValueError(f"mode must be one of {MODES} and hints one of {HINT_MODES}")
     wall0 = time.perf_counter()
     sim, prim = make_sim(task, meshcat)
-    api = RobotAPI(task, sim, prim, limits)
+    api = RobotAPI(task, sim, prim, limits, obs_noise, obs_noise_z, noise_seed)
     sim.hold(1.0)
     api.start_clock()
     prefix = build_prefix(task, api, mode, hints, max_turns, max_commands_per_turn, max_replans)
@@ -371,10 +372,11 @@ def main():
     ap.add_argument("--mode", required=True, choices=MODES)
     ap.add_argument("--task", default="pyramid3", choices=sorted(TASKS))
     ap.add_argument("--hints", default="none", choices=HINT_MODES,
-                    help="none: interface and scene only; author: add the skill author's physical advice")
+                    help="none: interface and scene only; author: add procedural guidance (HINTS)")
     ap.add_argument("--gripper", default="pad", choices=("tip", "pad"),
                     help="pad matches the generalisation study (experiments.GRIPPER)")
-    ap.add_argument("--model", default="gpt-6-sol")
+    ap.add_argument("--model", default="gpt-6-luna",
+                    help="same model as the Decisions policy (decisions.DecisionsClient)")
     ap.add_argument("--reasoning-effort", help="passed to the API as reasoning.effort; default: the model's own")
     ap.add_argument("--timeout", type=float, default=180.0, help="seconds per API call")
     ap.add_argument("--max-turns", type=int, default=30, help="direct: maximum agent calls")
@@ -383,7 +385,7 @@ def main():
     ap.add_argument("--max-commands", type=int, default=Limits.max_commands)
     ap.add_argument("--max-sim-time", type=float, default=Limits.max_sim_time)
     ap.add_argument("--trial", type=int, default=0, help="index used in the default output name")
-    ap.add_argument("--out", help="result JSON; default results/agent_baseline/<task>__agent_<mode>__<hints>__t<trial>.json")
+    ap.add_argument("--out", help="result JSON; default results/agent_baseline/<task>__agent_<mode>__<hints>__<model>__t<trial>.json")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--html", help="write a self-contained Meshcat replay")
     ap.add_argument("--dry-run", action="store_true", help="print the first prompt and exit; no API call")
@@ -410,7 +412,7 @@ def main():
         path = Path(args.out) if args.out else None
     else:
         path = Path(args.out) if args.out else \
-            OUT / f"{task.name}__agent_{args.mode}__{args.hints}__t{args.trial}.json"
+            OUT / f"{task.name}__agent_{args.mode}__{args.hints}__{args.model}__t{args.trial}.json"
         if path.exists() and not args.overwrite:
             ap.error(f"{path} exists; choose another --trial / --out or pass --overwrite")
         load_env_key()
