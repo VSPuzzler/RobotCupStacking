@@ -36,6 +36,9 @@ from .task import TASKS, get_task, randomize_starts
 OUT = Path("results/comparison")
 SKILLS = Path("results/skills")
 CONDITIONS = ("skills", "agent_direct", "agent_code")
+# Extra, not in the default sweep: Decisions picks every low-level primitive (decision_stack),
+# with cup order and arm assignment fixed. Used for the primitives-only demo video.
+EXTRA_CONDITIONS = ("fixed_plan",)
 MODEL = "gpt-6-luna"
 GRIPPER = "pad"              # as in the generalisation study and the agent baselines
 TOKEN_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens",
@@ -117,8 +120,13 @@ def run_episode(task, condition, *, model=MODEL, hints="none", library="transfer
         llm = llm or ResponsesLLM(model)
         out = run(llm, task, condition.removeprefix("agent_"), hints, verbose=verbose,
                   obs_noise=obs_noise, noise_seed=noise_seed)
+    elif condition == "fixed_plan":
+        from .decision_stack import run
+        from .decisions import DecisionsClient
+        out = run(decisions_client or DecisionsClient(model=model), max_decisions=150,
+                  verbose=verbose, task=task)
     else:
-        raise ValueError(f"condition must be one of {CONDITIONS}")
+        raise ValueError(f"condition must be one of {CONDITIONS + EXTRA_CONDITIONS}")
     out["metrics"] = episode_metrics(out, task)
     return out
 
@@ -551,7 +559,7 @@ def main():
         p.add_argument("--task", default="pyramid3", choices=sorted(TASKS))
         p.add_argument("--seeds", default="0-24", help="e.g. 0-24 or 0,3,7")
         p.add_argument("--starts", default="random", choices=("random", "fixed"))
-    r.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=CONDITIONS)
+    r.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=CONDITIONS + EXTRA_CONDITIONS)
     r.add_argument("--model", default=MODEL, help="per-step model for every condition")
     r.add_argument("--hints", default="none", choices=("none", "author"), help="agent baselines only")
     r.add_argument("--library", default="transfer",

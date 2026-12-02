@@ -79,9 +79,12 @@ class ReplayDecisions:
         self.i += 1
         if r["choice"] not in options:
             raise RuntimeError(f"replay diverged: {r['choice']} not offered ({sorted(options)})")
+        arm = observation.get("active_arm")          # fixed-plan observations name the active arm
+        where = f"  ({arm} arm, {observation.get('active_cup')})" if arm else ""
         self.recorder.events.append({"t": self.recorder.sim.time, "latency": r["api_latency_s"],
-                                     "label": f"{pretty(r['choice'])}   (p = {r['p_choice']:.2f})",
-                                     "choice": r["choice"], "probabilities": r["probabilities"]})
+                                     "label": f"{pretty(r['choice'])}{where}   (p = {r['p_choice']:.2f})",
+                                     "choice": r["choice"], "probabilities": r["probabilities"],
+                                     "arm": arm})
         return self.Decision(r["choice"], r["p_choice"], r["api_confidence"], r["probabilities"],
                              r["api_latency_s"], r.get("response_id"), r.get("usage"))
 
@@ -116,7 +119,10 @@ def replay(run):
         raise RuntimeError("seeded scene does not match the logged start positions")
     rec = Recorder()
     with _patched_sim(rec):
-        if c["condition"] == "skills":
+        if c["condition"] == "fixed_plan":
+            from .decision_stack import run as run_fixed
+            out = run_fixed(ReplayDecisions(run, rec), max_decisions=150, verbose=False, task=task)
+        elif c["condition"] == "skills":
             from .skill_stack import load_library, run as run_skills
             from .compare import library_path
             lib = load_library(str(library_path(c["task"], c["variant"])))
@@ -257,7 +263,7 @@ def decision_panel(img, event, model, progress, reveal, top=6):
     """Probability bars over the offered options; the chosen one highlighted once revealed."""
     from PIL import Image, ImageDraw
     probs = sorted(event["probabilities"].items(), key=lambda kv: -kv[1])[:top]
-    arm = event["choice"].partition("(")[2].split(",")[0]
+    arm = event.get("arm") or event["choice"].partition("(")[2].split(",")[0]
     pw, rh = 560, 40
     ph = 70 + rh * len(probs) + 14
     x0 = 28 if arm != "right" else W - 28 - pw
