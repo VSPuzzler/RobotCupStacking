@@ -5,13 +5,13 @@ import pytest
 
 from cupstack import compare
 from cupstack.agent_llm import token_counts
-from cupstack.skills import World
+from cupstack.world import World
 from cupstack.task import get_task
 
 
 def _run(condition, seed, *, success=True, api=1.0, model="gpt-6-luna", variant=None, noise=0.0,
          tokens=None):
-    variant = variant or ("generated_pyramid3.json" if condition == "skills" else "none")
+    variant = variant or ("primitives" if condition == "decisions" else "none")
     return {"comparison": {"task": "pyramid3", "condition": condition, "variant": variant,
                            "model": model, "starts": "random", "seed": seed, "obs_noise": noise},
             "metrics": {"success": success, "error": None, "calls": 2, "api_time_s": api,
@@ -21,11 +21,11 @@ def _run(condition, seed, *, success=True, api=1.0, model="gpt-6-luna", variant=
             "_file": f"{condition}_{model}_{seed}.json"}
 
 
-def test_luna_skills_pair_against_sol_and_hinted_baselines_but_not_noisy_skills():
+def test_luna_decisions_pair_against_sol_and_hinted_baselines_but_not_noisy_ones():
     runs = []
     for seed in range(4):
-        runs += [_run("skills", seed, api=0.5),
-                 _run("skills", seed, api=0.6, noise=0.005, success=seed != 0),
+        runs += [_run("decisions", seed, api=0.5),
+                 _run("decisions", seed, api=0.6, noise=0.005, success=seed != 0),
                  _run("agent_direct", seed, api=5.0),
                  _run("agent_direct", seed, api=20.0, model="gpt-6-sol", success=seed != 1),
                  _run("agent_direct", seed, api=6.0, variant="author")]
@@ -33,17 +33,17 @@ def test_luna_skills_pair_against_sol_and_hinted_baselines_but_not_noisy_skills(
     # Every (condition, variant, model, noise) is its own group.
     assert len(rows) == 5
     assert {(r["condition"], r["variant"], r["model"], r["obs_noise"]) for r in rows} == {
-        ("skills", "generated_pyramid3.json", "gpt-6-luna", 0.0),
-        ("skills", "generated_pyramid3.json", "gpt-6-luna", 0.005),
+        ("decisions", "primitives", "gpt-6-luna", 0.0),
+        ("decisions", "primitives", "gpt-6-luna", 0.005),
         ("agent_direct", "none", "gpt-6-luna", 0.0), ("agent_direct", "none", "gpt-6-sol", 0.0),
         ("agent_direct", "author", "gpt-6-luna", 0.0)}
-    # The noisy skills group has no equally noisy baseline here: only noise-free pairs.
+    # The noisy decisions group has no equally noisy baseline here: only noise-free pairs.
     assert len(pairs) == 3 and all(p["obs_noise"] == 0.0 for p in pairs)
     by = {(p["baseline"], p["baseline_model"]): p for p in pairs}
     sol = by[("agent_direct/none", "gpt-6-sol")]
-    assert sol["skills_model"] == "gpt-6-luna" and sol["paired_seeds"] == 4
+    assert sol["decisions_model"] == "gpt-6-luna" and sol["paired_seeds"] == 4
     assert sol["api_time_ratio_median"] == pytest.approx(40.0)
-    assert (sol["skills_only"], sol["baseline_only"]) == (1, 0)
+    assert (sol["decisions_only"], sol["baseline_only"]) == (1, 0)
     assert by[("agent_direct/author", "gpt-6-luna")]["api_time_ratio_median"] == pytest.approx(12.0)
     assert "baseline model" in compare.markdown(rows, pairs)
 
@@ -62,10 +62,10 @@ def test_cache_writes_are_counted_and_priced():
 
 
 def test_noise_is_part_of_the_file_name():
-    a = compare.episode_path("o", "pyramid3", "skills", "x.json", "gpt-6-luna", "random", 3)
-    b = compare.episode_path("o", "pyramid3", "skills", "x.json", "gpt-6-luna", "random", 3, 0.005)
-    assert a.name == "skills__x__gpt-6-luna__random__s3.json"
-    assert b.name == "skills__x__gpt-6-luna__random__noise5mm__s3.json"
+    a = compare.episode_path("o", "pyramid3", "decisions", "x.json", "gpt-6-luna", "random", 3)
+    b = compare.episode_path("o", "pyramid3", "decisions", "x.json", "gpt-6-luna", "random", 3, 0.005)
+    assert a.name == "decisions__x__gpt-6-luna__random__s3.json"
+    assert b.name == "decisions__x__gpt-6-luna__random__noise5mm__s3.json"
 
 
 class _Pose:
@@ -119,44 +119,22 @@ def test_observation_noise_is_off_by_default_seeded_and_redrawn_per_observation(
         World(task, stub, obs_noise=-1)
 
 
-class _Refuses:
-    """A Decisions client that must never be called with fewer than two options."""
-    def next_action(self, observation, options, task_text=None):
-        assert len(options) >= 2, options
-        from cupstack.decisions import Decision
-        key = sorted(options)[0]
-        return Decision(key, 0.9, 0.9, {k: 0.9 if k == key else 0.1 / (len(options) - 1) for k in options},
-                        0.1, "d", {"input_tokens": 10, "output_tokens": 0})
-
-
-def test_single_option_steps_skip_the_model_and_are_not_counted_as_calls(monkeypatch):
-    """With only `wait` feasible the policy waits without a model call (the API rejects a
-    one-choice question), and the idle check then ends the episode."""
-    from cupstack import skill_stack, skills
-    from cupstack.skills import Instance
-    from cupstack.task import get_task
-    monkeypatch.setattr(skill_stack, "ground", lambda library, world: {
-        "wait": Instance("wait", "general", "wait", {}, "Hold 0.1 s.")})
-    out = skill_stack.run(_Refuses(), skills.HANDWRITTEN, get_task("pyramid3", gripper="pad"),
-                          verbose=False, max_decisions=10)
-    assert not out["success"] and "only wait" in out["error"]
-    assert out["decision_log"] and all(r.get("forced") for r in out["decision_log"])
-    m = compare.episode_metrics(out, get_task("pyramid3"))
-    assert m["calls"] == 0 and m["api_time_s"] == 0
-    from cupstack import confidence
-    assert confidence.records(out) == []
+def test_noise_is_rejected_for_the_decisions_policy():
+    import pytest as _pytest
+    with _pytest.raises(ValueError, match="not implemented"):
+        compare.run_episode(get_task("pyramid3"), "decisions", obs_noise=0.005)
 
 
 def test_noisy_groups_pair_only_at_the_same_noise_level():
     runs = []
     for seed in range(3):
-        runs += [_run("skills", seed, api=0.5), _run("agent_direct", seed, api=5.0),
-                 _run("skills", seed, api=0.6, noise=0.01, success=seed != 0),
+        runs += [_run("decisions", seed, api=0.5), _run("agent_direct", seed, api=5.0),
+                 _run("decisions", seed, api=0.6, noise=0.01, success=seed != 0),
                  _run("agent_direct", seed, api=9.0, noise=0.01, success=seed == 0),
                  _run("agent_direct", seed, api=7.0, noise=0.005)]
     rows, pairs = compare.summarise(runs)
     by = {p["obs_noise"]: p for p in pairs}
-    assert sorted(by) == [0.0, 0.01]                                # 5 mm baseline has no skills partner
+    assert sorted(by) == [0.0, 0.01]                                # 5 mm baseline has no decisions partner
     assert by[0.01]["api_time_ratio_median"] == pytest.approx(15.0)
-    assert (by[0.01]["skills_only"], by[0.01]["baseline_only"]) == (2, 1)
+    assert (by[0.01]["decisions_only"], by[0.01]["baseline_only"]) == (2, 1)
     assert by[0.0]["api_time_ratio_median"] == pytest.approx(10.0)

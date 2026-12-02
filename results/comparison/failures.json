@@ -193,38 +193,6 @@
       "evidence": "cup_right not upright at (0.339, 0.336)"
     },
     {
-      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s13.json",
-      "group": "pyramid3 / skills noise 10 mm",
-      "seed": 13,
-      "mode": "noise_misread",
-      "terminal": "skill step IK-infeasible",
-      "evidence": "cup_left truly 5 mm from s0_0, but the last observation showed the slot empty"
-    },
-    {
-      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s14.json",
-      "group": "pyramid3 / skills noise 10 mm",
-      "seed": 14,
-      "mode": "noise_misread",
-      "terminal": "model refusal",
-      "evidence": "cup_left truly 20 mm from s0_0, but the last observation showed the slot empty"
-    },
-    {
-      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s4.json",
-      "group": "pyramid3 / skills noise 10 mm",
-      "seed": 4,
-      "mode": "motion_infeasible",
-      "terminal": "skill step IK-infeasible",
-      "evidence": "Action failed: place_free_cup(right,cup_right,s0_1): step 0 (move_to) failed: approach:des"
-    },
-    {
-      "file": "skills__transfer__gpt-6-luna__random__noise10mm__s5.json",
-      "group": "pyramid3 / skills noise 10 mm",
-      "seed": 5,
-      "mode": "tilted_on_stack",
-      "terminal": "no feasible action",
-      "evidence": "cup_top not upright at s1_0 (z=0.134)"
-    },
-    {
       "file": "agent_code__none__gpt-6-luna__random__s0.json",
       "group": "pyramid6 / agent_code",
       "seed": 0,
@@ -311,14 +279,6 @@
       "mode": "knocked_over",
       "terminal": "call budget (30)",
       "evidence": "cup_3 not upright at (0.407, 0.220)"
-    },
-    {
-      "file": "skills__transfer__gpt-6-luna__random__s14.json",
-      "group": "pyramid6 / skills",
-      "seed": 14,
-      "mode": "motion_infeasible",
-      "terminal": "skill step IK-infeasible",
-      "evidence": "Action failed: place_free_cup(left,cup_2,s1_0): step 3 (move_to) failed: approach:rise IK "
     }
   ],
   "counts": {
@@ -347,20 +307,12 @@
       "tilted_on_stack": 1,
       "knocked_over": 1
     },
-    "pyramid3 / skills noise 10 mm": {
-      "noise_misread": 2,
-      "motion_infeasible": 1,
-      "tilted_on_stack": 1
-    },
     "pyramid6 / agent_code": {
       "motion_infeasible": 8
     },
     "pyramid6 / agent_direct": {
       "motion_infeasible": 1,
       "knocked_over": 2
-    },
-    "pyramid6 / skills": {
-      "motion_infeasible": 1
     }
   },
   "totals": {
@@ -374,11 +326,7 @@
     "pyramid3 / agent_direct noise 5 mm": 25,
     "pyramid3 / agent_direct": 25,
     "pyramid3 / agent_direct (sol)": 25,
-    "pyramid3 / skills noise 10 mm": 25,
-    "pyramid3 / skills noise 5 mm": 25,
-    "pyramid3 / skills": 25,
     "pyramid6 / agent_code": 25,
-    "pyramid6 / agent_direct": 25,
-    "pyramid6 / skills": 25
+    "pyramid6 / agent_direct": 25
   }
 }

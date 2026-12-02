@@ -25,7 +25,7 @@ def test_reliability_bins_and_ece():
 
 
 def _run(success, decisions, noise=0.0):
-    log = [{"p_choice": p, "api_confidence": c, "result": {"ok": ok}, "kind": "skill"}
+    log = [{"p_choice": p, "api_confidence": c, "result": {"ok": ok}, "kind": "primitive"}
            for p, c, ok in decisions]
     log.append({"error": "api failure row without an action"})
     return {"comparison": {"obs_noise": noise}, "metrics": {"success": success}, "decision_log": log}

@@ -1,6 +1,6 @@
 """Model client for the agent-only baselines: one structured-output call, with usage accounting.
 
-Uses the same Responses API request shape as `skill_agent.SkillAuthor` (strict JSON schema),
+Uses the Responses API with a strict JSON schema,
 through the same dependency-free HTTP helper. Every call returns the parsed JSON reply and a
 `CallRecord` holding latency and token counts, so episodes can later be compared on latency
 and on success per unit API cost. No prices are stored here: only tokens.
@@ -12,9 +12,22 @@ import statistics
 import time
 
 from .decisions import DecisionError, post_json
-from .skill_agent import _output_text
 
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")   # model-dependent support
+
+
+def _output_text(response):
+    """The text of a Responses API reply (raises DecisionError on a refusal or no text)."""
+    if isinstance(response.get("output_text"), str):
+        return response["output_text"]
+    for item in response.get("output", []):
+        if item.get("type") == "message":
+            for part in item.get("content", []):
+                if part.get("type") == "output_text":
+                    return part["text"]
+                if part.get("type") == "refusal":
+                    raise DecisionError("Model refused")
+    raise DecisionError("Model returned no text output")
 
 
 @dataclass

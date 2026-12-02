@@ -1,6 +1,6 @@
 """Classify failed comparison episodes into failure modes, from their own logs.
 
-Every episode records state snapshots: the skills policy logs the observation it decided on
+Every episode records state snapshots: the Decisions policy logs the observation it decided on
 at every step; the agent baselines log the state shown in every prompt. The classifier
 reads the last snapshot and the final slot errors (what the scene looked like when the
 episode ended), the command log (refused motions) and the stop reason. Each failed episode
@@ -34,7 +34,7 @@ MODES = {
 
 
 def snapshots(run):
-    """State snapshots in order (skills: observation per decision; agents: prompt state)."""
+    """State snapshots in order (Decisions policy: observation per decision; agents: prompt state)."""
     out = []
     for row in run.get("decision_log", []):
         if isinstance(row.get("observation"), dict):
@@ -53,8 +53,10 @@ def terminal(run):
         return "model refusal"
     if "only wait offered" in err:
         return "no feasible action"
+    if err.startswith("Primitive failed"):
+        return "primitive failed"
     if "IK infeasible" in err:
-        return "skill step IK-infeasible"
+        return "motion IK-infeasible"
     stop = run.get("stop_reason")
     return {"max_turns": "call budget (30)", "max_replans": "program budget (4)",
             "agent_done": "agent declared done"}.get(stop, stop or err[:40] or "settle check failed")
@@ -107,7 +109,7 @@ def classify(run):
 def group_name(run):
     c = run["comparison"]
     name = c["condition"]
-    if c["condition"] != "skills" and c["variant"] != "none":
+    if c["condition"] != "decisions" and c["variant"] != "none":
         name += f"+{c['variant']}"
     if c["model"] != "gpt-6-luna":
         name += f" ({c['model'].replace('gpt-6-', '')})"

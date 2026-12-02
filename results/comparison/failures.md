@@ -10,12 +10,8 @@
 | pyramid3 / agent_direct noise 10 mm | 25 | 6 | 0 | 5 | 1 | 0 | 0 | 0 |
 | pyramid3 / agent_direct noise 5 mm | 25 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
 | pyramid3 / agent_direct+author | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pyramid3 / skills | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| pyramid3 / skills noise 10 mm | 25 | 4 | 1 | 0 | 0 | 2 | 1 | 0 |
-| pyramid3 / skills noise 5 mm | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | pyramid6 / agent_code | 25 | 8 | 0 | 0 | 0 | 0 | 8 | 0 |
 | pyramid6 / agent_direct | 25 | 3 | 0 | 2 | 0 | 0 | 1 | 0 |
-| pyramid6 / skills | 25 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
 
 | episode | mode | ended by | evidence |
 |---|---|---|---|
@@ -43,10 +39,6 @@
 | pyramid3 / agent_direct noise 10 mm, seed 18 | cup knocked over off the pyramid | agent declared done | cup_top not upright at (1.777, 0.030) |
 | pyramid3 / agent_direct noise 10 mm, seed 23 | cup knocked over off the pyramid | agent declared done | cup_right not upright at (11.612, 0.180) |
 | pyramid3 / agent_direct noise 5 mm, seed 18 | cup knocked over off the pyramid | agent declared done | cup_right not upright at (-0.334, -0.175) |
-| pyramid3 / skills noise 10 mm, seed 4 | next motion refused/infeasible (IK) and never recovered | skill step IK-infeasible | Action failed: place_free_cup(right,cup_right,s0_1): step 0 (move_to) failed: approach:des |
-| pyramid3 / skills noise 10 mm, seed 5 | cup left tilted on the stack (not seated) | no feasible action | cup_top not upright at s1_0 (z=0.134) |
-| pyramid3 / skills noise 10 mm, seed 13 | placed cup misread as out of its slot (observation noise) | skill step IK-infeasible | cup_left truly 5 mm from s0_0, but the last observation showed the slot empty |
-| pyramid3 / skills noise 10 mm, seed 14 | placed cup misread as out of its slot (observation noise) | model refusal | cup_left truly 20 mm from s0_0, but the last observation showed the slot empty |
 | pyramid6 / agent_code, seed 0 | next motion refused/infeasible (IK) and never recovered | program budget (4) | 4 refused commands; holding cup_3 when it stopped |
 | pyramid6 / agent_code, seed 6 | next motion refused/infeasible (IK) and never recovered | program budget (4) | 6 refused commands; holding cup_3 when it stopped |
 | pyramid6 / agent_code, seed 7 | next motion refused/infeasible (IK) and never recovered | program budget (4) | 7 refused commands; holding cup_5 when it stopped |
@@ -58,4 +50,3 @@
 | pyramid6 / agent_direct, seed 10 | next motion refused/infeasible (IK) and never recovered | call budget (30) | 24 refused commands; holding cup_3 when it stopped |
 | pyramid6 / agent_direct, seed 18 | cup knocked over off the pyramid | agent declared done | cup_4 not upright at (45.869, -0.086) |
 | pyramid6 / agent_direct, seed 19 | cup knocked over off the pyramid | call budget (30) | cup_3 not upright at (0.407, 0.220) |
-| pyramid6 / skills, seed 14 | next motion refused/infeasible (IK) and never recovered | skill step IK-infeasible | Action failed: place_free_cup(left,cup_2,s1_0): step 3 (move_to) failed: approach:rise IK  |

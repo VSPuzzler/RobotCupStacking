@@ -1,4 +1,4 @@
-"""Failure-mode classifier on synthetic episodes (skills observations and agent prompts)."""
+"""Failure-mode classifier on synthetic episodes (Decisions-policy observations and agent prompts)."""
 import json
 
 from cupstack import failures
@@ -21,7 +21,7 @@ def run(snapshot, *, error="", stop=None, final=None, commands=(), noise=0.0, as
            else {"observation": snapshot})
     final = final or {"s0_0": {"cup": "a", "error_m": 0.001}, "s0_1": {"cup": "b", "error_m": 0.001},
                       "s1_0": {"cup": "c", "error_m": 0.1}}
-    return {"comparison": {"task": "pyramid3", "condition": "skills", "variant": "x", "model": "gpt-6-luna",
+    return {"comparison": {"task": "pyramid3", "condition": "decisions", "variant": "x", "model": "gpt-6-luna",
                            "seed": 0, "obs_noise": noise},
             "metrics": {"success": False, "error": error}, "stop_reason": stop, "slots": final,
             "decision_log": [row], "command_log": [{"ok": ok} for ok in commands], "_file": "f.json"}
@@ -68,6 +68,6 @@ def test_counts_and_markdown():
     ok["metrics"]["success"] = True
     bad = run(obs(**BASE, c=cup([0.35, 0.0, 0.128], upright=False)))
     rows, counts, totals = failures.analyse([ok, bad])
-    assert totals == {"pyramid3 / skills": 2} and counts == {"pyramid3 / skills": {"tilted_on_stack": 1}}
+    assert totals == {"pyramid3 / decisions": 2} and counts == {"pyramid3 / decisions": {"tilted_on_stack": 1}}
     text = failures.markdown(rows, counts, totals)
-    assert "| pyramid3 / skills | 2 | 1 | 1 |" in text and "seed 0" in text
+    assert "| pyramid3 / decisions | 2 | 1 | 1 |" in text and "seed 0" in text

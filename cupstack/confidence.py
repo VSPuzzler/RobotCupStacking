@@ -1,4 +1,4 @@
-"""Does the Decisions model's confidence predict failure? (skills runs only)
+"""Does the Decisions model's confidence predict failure? (Decisions-policy runs)
 
 Two scores are logged at every decision: `p_choice` (the probability the model put on the
 option it chose) and `api_confidence` (the API's separate confidence field). For each we ask:
@@ -27,9 +27,9 @@ MIN_FAILURES = 5
 SCORES = ("p_choice", "api_confidence")
 
 
-def load_skills(out_dir=COMPARISON, task="pyramid3"):
+def load_decisions(out_dir=COMPARISON, task="pyramid3"):
     runs = []
-    for path in sorted(Path(out_dir).glob(f"{task}/skills__*__s*.json")):
+    for path in sorted(Path(out_dir).glob(f"{task}/decisions__*__s*.json")):
         run = json.loads(path.read_text())
         if "comparison" in run:
             run["_file"] = str(path)
@@ -94,7 +94,7 @@ def reliability(scores, labels, bins=10):
 
 
 def analyse(runs):
-    """Results for one group of skills runs (e.g. one noise level)."""
+    """Results for one group of Decisions-policy runs (e.g. one noise level)."""
     per_ep = [(run, records(run)) for run in runs]
     per_ep = [(run, rows) for run, rows in per_ep if rows]
     actions = [r for _, rows in per_ep for r in rows]
@@ -184,7 +184,7 @@ def plot_reliability(results, path):
     ax.set_ylim(0, 1.05)
     ax.set_xlabel("p_choice (bin mean)")
     ax.set_ylabel("fraction of actions that executed")
-    ax.set_title("Reliability of p_choice, skills policy (marker area ~ decisions)", fontsize=9, loc="left")
+    ax.set_title("Reliability of p_choice, Decisions policy (marker area ~ decisions)", fontsize=9, loc="left")
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(color="#e5e5e5", linewidth=0.8)
     ax.legend(fontsize=8, frameon=False, loc="lower right")
@@ -199,7 +199,7 @@ def main():
     ap.add_argument("--in-dir", default=str(COMPARISON))
     ap.add_argument("--out-dir", default=str(OUT))
     args = ap.parse_args()
-    runs = [r for r in load_skills(args.in_dir, args.task) if r["comparison"]["model"] == "gpt-6-luna"]
+    runs = [r for r in load_decisions(args.in_dir, args.task) if r["comparison"]["model"] == "gpt-6-luna"]
     results = {noise: analyse(group) for noise, group in by_noise(runs).items()}
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)

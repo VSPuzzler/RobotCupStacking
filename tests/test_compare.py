@@ -1,5 +1,5 @@
 """Paired comparison: seeded scenes, metrics, statistics, and one offline paired sweep
-(skills driven by a deterministic selector, agent_code by a scripted program)."""
+(decisions driven by a deterministic selector, agent_code by a scripted program)."""
 import json
 
 import pytest
@@ -69,7 +69,7 @@ def test_decisions_usage_is_kept():
     assert d.usage == {"input_tokens": 120, "output_tokens": 4}
 
 
-def test_prices_and_break_even():
+def test_prices():
     tokens = {"input_tokens": 1_000_000, "cached_input_tokens": 400_000, "output_tokens": 100_000,
               "reasoning_tokens": 0}
     prices = {"m": {"input": 1.0, "cached_input": 0.1, "output": 10.0, "per_call": 0.01}}
@@ -79,41 +79,38 @@ def test_prices_and_break_even():
 
 
 # ---- one offline paired sweep ---------------------------------------------------------
-class FirstSkill:
-    """Deterministic selector: the alphabetically first skill instance, else home, else wait.
+class Selector:
+    """Deterministic Decisions stand-in: always makes progress through the pick/place cycle.
     Reports usage so the token path is exercised."""
     __test__ = False
+    ORDER = ("park", "retreat", "release", "grasp", "lower", "lift", "transport", "approach")
 
     def __init__(self):
         self.calls = 0
 
     def next_action(self, observation, options, task_text=None):
         self.calls += 1
-        general = {"wait", "release", "raise"}
-        keys = sorted(k for k in options if k.split("(")[0] not in general | {"home"}) \
-            or sorted(k for k in options if k.startswith("home")) or ["wait"]
-        key = keys[0]
-        rest = (0.2 / (len(options) - 1)) if len(options) > 1 else 0.0
-        probs = {k: (0.8 if len(options) > 1 else 1.0) if k == key else rest for k in options}
-        return Decision(key, probs[key], 0.6, probs, 0.25, f"d{self.calls}",
-                        {"input_tokens": 300, "output_tokens": 5})
+        key = next(a for a in self.ORDER if a in options)
+        rest = 0.2 / (len(options) - 1)
+        probs = {k: 0.8 if k == key else rest for k in options}
+        return Decision(key, 0.8, 0.6, probs, 0.25, f"d{self.calls}", {"input_tokens": 300, "output_tokens": 0})
 
 
 def test_paired_sweep_writes_matched_episodes_and_summary(tmp_path):
     def clients(condition):
-        if condition == "skills":
-            return {"decisions_client": FirstSkill()}
+        if condition == "decisions":
+            return {"decisions_client": Selector()}
         return {"llm": ScriptedLLM([{"note": "all", "code": PROGRAM.replace("STOP_HERE", "pass")}])}
 
     seed = 2
-    written = compare.run_sweep("pyramid3", [seed], ("skills", "agent_code"), out_dir=tmp_path,
+    written = compare.run_sweep("pyramid3", [seed], ("decisions", "agent_code"), out_dir=tmp_path,
                                 make_clients=clients, verbose=False)
     assert len(written) == 2
     # resuming skips finished episodes
-    assert compare.run_sweep("pyramid3", [seed], ("skills", "agent_code"), out_dir=tmp_path,
+    assert compare.run_sweep("pyramid3", [seed], ("decisions", "agent_code"), out_dir=tmp_path,
                              make_clients=clients, verbose=False) == []
     runs = compare.load(tmp_path)
-    assert {r["comparison"]["condition"] for r in runs} == {"skills", "agent_code"}
+    assert {r["comparison"]["condition"] for r in runs} == {"decisions", "agent_code"}
     starts = [r["comparison"]["start_xy"] for r in runs]
     assert starts[0] == starts[1] != {c: list(xy) for c, xy in get_task("pyramid3").starts.items()}
     for run in runs:
@@ -121,18 +118,17 @@ def test_paired_sweep_writes_matched_episodes_and_summary(tmp_path):
         assert m["success"], (run["comparison"]["condition"], m["error"])
         assert m["robot_motion_s"] > 5 and m["episode_time_s"] == pytest.approx(
             m["robot_motion_s"] + m["api_time_s"], abs=1e-2)
-    skills = next(r for r in runs if r["comparison"]["condition"] == "skills")
-    assert skills["metrics"]["tokens"]["input_tokens"] == 300 * skills["metrics"]["calls"]
-    assert skills["metrics"]["api_time_s"] == pytest.approx(0.25 * skills["metrics"]["calls"])
-    assert skills["authoring"]["library"] == "generated_pyramid3.json"
-    assert skills["authoring"]["input_tokens"] > 0
+    ours = next(r for r in runs if r["comparison"]["condition"] == "decisions")
+    assert ours["comparison"]["variant"] == "primitives"
+    assert ours["metrics"]["tokens"]["input_tokens"] == 300 * ours["metrics"]["calls"]
+    assert ours["metrics"]["api_time_s"] == pytest.approx(0.25 * ours["metrics"]["calls"])
 
     rows, pairs = compare.summarise(runs)
-    assert {r["condition"] for r in rows} == {"skills", "agent_code"}
+    assert {r["condition"] for r in rows} == {"decisions", "agent_code"}
     assert all(r["n"] == 1 and r["successes"] == 1 for r in rows)
     (pair,) = pairs
     assert pair["paired_seeds"] == 1 and pair["both_succeed"] == 1 and pair["baseline"] == "agent_code/none"
     text = compare.markdown(rows, pairs)
-    assert "Paired: skills vs baseline" in text and "One-time skill authoring" in text
+    assert "Paired: decisions vs baseline" in text
     json.dumps({"groups": rows, "paired": pairs}, allow_nan=False)
     assert compare.plot(runs, tmp_path / "fig.png").exists()

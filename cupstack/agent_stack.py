@@ -1,6 +1,6 @@
 """Agent-only baselines: one high-level LLM agent drives the robot directly.
 
-No Decisions API, no primitives, no skills, no feasibility filter. The agent acts through
+No Decisions API, no primitives, no feasibility filter. The agent acts through
 the four raw calls of `robot_api.RobotAPI` (pose goal -> IK -> controller, finger width,
 wait, state) and sees the same privileged scene/state JSON as the other policies.
 
@@ -29,7 +29,7 @@ from .robot_api import (
     DEFAULT_SPEED, MAX_WAIT, SPEED, WORKSPACE, BudgetExceeded, Limits, RobotAPI, RobotHandle,
 )
 from .scripted_stack import make_sim
-from .skill_stack import evaluate
+from .world import evaluate
 from .task import TASKS, get_task
 
 MODES = ("direct", "code")
@@ -80,9 +80,9 @@ Goal
 within {tol:g} m of the slot's xyz and no hand is holding a cup; this must still be true {settle:g} s later.
 """
 
-# The procedural advice the hierarchical system's skill author receives (skill_agent.AUTHOR_PROMPT,
-# "Physical facts you must respect"), reworded for this interface, plus what its primitives build in
-# (transit at the safe height, slower carries). Off by default.
+# Procedural guidance for the agent (grasp, transit, place, release, retreat, ordering, carry
+# speed): the same physical facts the Decisions policy's primitives build in. Off by default;
+# used as a fairness check (`--hints author`).
 HINTS = """
 Guidance
 - A cup is held when the grasp frame is at the cup's grasp point (its centre plus its grasp offset) and the \
@@ -372,7 +372,7 @@ def main():
     ap.add_argument("--mode", required=True, choices=MODES)
     ap.add_argument("--task", default="pyramid3", choices=sorted(TASKS))
     ap.add_argument("--hints", default="none", choices=HINT_MODES,
-                    help="none: interface and scene only; author: add the skill author's physical advice")
+                    help="none: interface and scene only; author: add procedural guidance (HINTS)")
     ap.add_argument("--gripper", default="pad", choices=("tip", "pad"),
                     help="pad matches the generalisation study (experiments.GRIPPER)")
     ap.add_argument("--model", default="gpt-6-luna",

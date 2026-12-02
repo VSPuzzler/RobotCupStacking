@@ -49,10 +49,10 @@ def test_clock_stops_at_the_end_of_the_timed_episode():
 
 def test_all_options_panel_lists_every_action_and_marks_unoffered():
     import numpy as np
-    from cupstack.video import FIXED_PLAN_OPTIONS, H, W, decision_panel
+    from cupstack.video import DECISION_OPTIONS, H, W, decision_panel
     event = {"choice": "lower", "arm": "left", "probabilities": {"lower": 0.98, "reobserve": 0.02}}
     blank = np.zeros((H, W, 3), np.uint8)
-    full = decision_panel(blank, event, "m", 1.0, True, universe=FIXED_PLAN_OPTIONS)
+    full = decision_panel(blank, event, "m", 1.0, True, universe=DECISION_OPTIONS)
     short = decision_panel(blank, event, "m", 1.0, True)
     assert full.shape == (H, W, 3)
     # the full panel is taller: it draws all 11 rows, not just the 2 offered

@@ -1,14 +1,15 @@
 """Render a logged comparison episode to MP4, with no API calls.
 
-The episode is replayed in the simulator from its own log: the skills policy gets back the
-choices it logged, and the agent baselines get back the replies they logged, on the same
+The episode is replayed in the simulator from its own log: the Decisions policy gets back
+the choices it logged, and the agent baselines get back the replies they logged, on the same
 seeded scene. The replay is checked against the logged outcome. Frames are rendered
 offscreen (Drake VTK). Wherever the live run waited on the model, the video holds the
 frame for the measured latency under a "waiting on <model>" banner, so the clock shows
 the estimated episode time (robot motion + model wait) the paper reports.
 
-    python -m cupstack.video results/comparison/pyramid3/skills__transfer__gpt-6-luna__random__s8.json \\
-        --out videos/ours.mp4 --title "Ours: skills + Decisions (gpt-6-luna)"
+    python -m cupstack.video results/primitives_demo/pyramid3/decisions__primitives__gpt-6-luna__random__s8.json \\
+        --out videos/decisions.mp4 --title "Decisions API on primitives (gpt-6-luna)" \\
+        --show-decisions 1 --all-options --panel-column 420
 
 Needs an EGL implementation for offscreen rendering (e.g. apt install libegl1 libegl-mesa0).
 """
@@ -66,7 +67,7 @@ def _patched_sim(recorder):
 
 
 class ReplayDecisions:
-    """Decisions client that returns the logged choices in order (skills policy)."""
+    """Decisions client that returns the logged choices in order (Decisions policy)."""
     accepts_task_text = True
 
     def __init__(self, run, recorder):
@@ -79,7 +80,7 @@ class ReplayDecisions:
         self.i += 1
         if r["choice"] not in options:
             raise RuntimeError(f"replay diverged: {r['choice']} not offered ({sorted(options)})")
-        arm = observation.get("active_arm")          # fixed-plan observations name the active arm
+        arm = observation.get("active_arm")          # Decisions-policy observations name the active arm
         where = f"  ({arm} arm, {observation.get('active_cup')})" if arm else ""
         self.recorder.events.append({"t": self.recorder.sim.time, "latency": r["api_latency_s"],
                                      "label": f"{pretty(r['choice'])}{where}   (p = {r['p_choice']:.2f})",
@@ -119,15 +120,9 @@ def replay(run):
         raise RuntimeError("seeded scene does not match the logged start positions")
     rec = Recorder()
     with _patched_sim(rec):
-        if c["condition"] == "fixed_plan":
-            from .decision_stack import run as run_fixed
-            out = run_fixed(ReplayDecisions(run, rec), max_decisions=150, verbose=False, task=task)
-        elif c["condition"] == "skills":
-            from .skill_stack import load_library, run as run_skills
-            from .compare import library_path
-            lib = load_library(str(library_path(c["task"], c["variant"])))
-            out = run_skills(ReplayDecisions(run, rec), lib, task, verbose=False,
-                             obs_noise=c.get("obs_noise", 0.0), noise_seed=10_000 + c["seed"])
+        if c["condition"] == "decisions":
+            from .decision_stack import run as run_decisions
+            out = run_decisions(ReplayDecisions(run, rec), max_decisions=150, verbose=False, task=task)
         else:
             from .agent_stack import run as run_agent
             out = run_agent(ReplayLLM(run, rec), task, c["condition"].removeprefix("agent_"),
@@ -259,8 +254,8 @@ def pretty(choice):
     return choice if not parts else f"{name} ({', '.join(parts)})"
 
 
-# Every action the fixed-plan policy can be offered, in a stable display order.
-FIXED_PLAN_OPTIONS = ("approach", "lower", "grasp", "lift", "transport", "release", "retreat", "park",
+# Every action the Decisions policy can be offered, in a stable display order.
+DECISION_OPTIONS = ("approach", "lower", "grasp", "lift", "transport", "release", "retreat", "park",
                       "align_x", "align_y", "reobserve")
 
 
@@ -363,7 +358,7 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
             frame = decision_panel(frame, rec.events[ev], model,
                                    progress if phase == "wait" else 1.0,
                                    reveal=phase != "wait" and (phase == "move" or progress > 0.35),
-                                   universe=FIXED_PLAN_OPTIONS if all_options and c["condition"] == "fixed_plan"
+                                   universe=DECISION_OPTIONS if all_options and c["condition"] == "decisions"
                                    else None, column=panel_column or None)
         proc.stdin.write(frame.tobytes())
         last = frame
@@ -402,7 +397,7 @@ def main():
     ap.add_argument("--panel-column", type=int, default=0, metavar="PX",
                     help="reserve this many pixels on the right for the decision panel (e.g. 420)")
     ap.add_argument("--all-options", action="store_true",
-                    help="fixed-plan episodes: list every action each step, greying the ones not offered")
+                    help="decisions episodes: list every action each step, greying the ones not offered")
     args = ap.parse_args()
     print(json.dumps(render(args.episode, args.out, args.title, args.subtitle, args.speed,
                             show_hold=args.show_decisions, all_options=args.all_options,

@@ -2,51 +2,6 @@
   "groups": [
     {
       "task": "pyramid6",
-      "condition": "skills",
-      "variant": "transfer",
-      "model": "gpt-6-luna",
-      "starts": "random",
-      "obs_noise": 0.0,
-      "n": 25,
-      "successes": 24,
-      "success_rate": 0.96,
-      "success_ci95": [
-        0.805,
-        0.993
-      ],
-      "calls_median": 6.0,
-      "call_latency_p50_s": 0.27,
-      "call_latency_p95_s": 0.732,
-      "api_time_median_s": 2.02,
-      "api_time_iqr_s": [
-        1.71,
-        2.3
-      ],
-      "first_call_median_s": 0.36,
-      "robot_motion_median_s": 46.1,
-      "episode_time_median_s": 48.0,
-      "waiting_fraction_median": 0.042,
-      "tokens_reported": "25/25",
-      "input_tokens_median": 9150.0,
-      "output_tokens_median": 0.0,
-      "tokens_per_success": 9384.0,
-      "cost_median_usd": 0.00104,
-      "cost_per_success_usd": 0.00106,
-      "authoring": {
-        "library": "generated_pyramid3.json",
-        "model": "gpt-6-sol",
-        "attempts": 1,
-        "latency_s": 9.8887,
-        "input_tokens": 2284,
-        "cached_input_tokens": 0,
-        "cache_write_tokens": 2281,
-        "output_tokens": 992,
-        "reasoning_tokens": 542
-      },
-      "authoring_cost_usd": 0.01563
-    },
-    {
-      "task": "pyramid6",
       "condition": "agent_direct",
       "variant": "none",
       "model": "gpt-6-luna",
@@ -112,62 +67,5 @@
       "cost_per_success_usd": 0.00581
     }
   ],
-  "paired": [
-    {
-      "task": "pyramid6",
-      "starts": "random",
-      "skills": "transfer",
-      "skills_model": "gpt-6-luna",
-      "baseline": "agent_code/none",
-      "baseline_model": "gpt-6-luna",
-      "paired_seeds": 25,
-      "both_succeed": 16,
-      "skills_only": 8,
-      "baseline_only": 1,
-      "neither": 0,
-      "mcnemar_exact_p": 0.0391,
-      "api_time_ratio_median": 18.77,
-      "api_time_ratio_ci95": [
-        10.778,
-        27.149
-      ],
-      "episode_time_ratio_median": 1.91,
-      "episode_time_ratio_ci95": [
-        1.757,
-        2.357
-      ],
-      "skills_faster_api": "25/25",
-      "sign_test_p": 5.96e-08,
-      "break_even_episodes_api_time": 0.33,
-      "break_even_episodes_cost": 10.28
-    },
-    {
-      "task": "pyramid6",
-      "starts": "random",
-      "skills": "transfer",
-      "skills_model": "gpt-6-luna",
-      "baseline": "agent_direct/none",
-      "baseline_model": "gpt-6-luna",
-      "paired_seeds": 25,
-      "both_succeed": 21,
-      "skills_only": 3,
-      "baseline_only": 1,
-      "neither": 0,
-      "mcnemar_exact_p": 0.625,
-      "api_time_ratio_median": 38.8,
-      "api_time_ratio_ci95": [
-        33.316,
-        56.652
-      ],
-      "episode_time_ratio_median": 3.35,
-      "episode_time_ratio_ci95": [
-        3.147,
-        3.987
-      ],
-      "skills_faster_api": "25/25",
-      "sign_test_p": 5.96e-08,
-      "break_even_episodes_api_time": 0.13,
-      "break_even_episodes_cost": 1.52
-    }
-  ]
+  "paired": []
 }
