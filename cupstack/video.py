@@ -259,13 +259,26 @@ def pretty(choice):
     return choice if not parts else f"{name} ({', '.join(parts)})"
 
 
-def decision_panel(img, event, model, progress, reveal, top=6):
-    """Probability bars over the offered options; the chosen one highlighted once revealed."""
+# Every action the fixed-plan policy can be offered, in a stable display order.
+FIXED_PLAN_OPTIONS = ("approach", "lower", "grasp", "lift", "transport", "release", "retreat", "park",
+                      "align_x", "align_y", "reobserve")
+
+
+def decision_panel(img, event, model, progress, reveal, top=6, universe=None):
+    """Probability bars over the offered options; the chosen one highlighted once revealed.
+
+    With `universe`, every action in it is listed in that fixed order; actions not offered at
+    this step are drawn greyed at 0.00 (display only: the model never scored them)."""
     from PIL import Image, ImageDraw
-    probs = sorted(event["probabilities"].items(), key=lambda kv: -kv[1])[:top]
+    offered = event["probabilities"]
+    if universe:
+        probs = [(k, offered.get(k, 0.0)) for k in universe] + \
+                [(k, p) for k, p in offered.items() if k not in universe]
+    else:
+        probs = sorted(offered.items(), key=lambda kv: -kv[1])[:top]
     arm = event.get("arm") or event["choice"].partition("(")[2].split(",")[0]
-    pw, rh = 560, 40
-    ph = 70 + rh * len(probs) + 14
+    pw, rh = 560, (32 if universe else 40)
+    ph = 70 + rh * len(probs) + (40 if universe else 14)
     x0 = 28 if arm != "right" else W - 28 - pw
     y0 = 96
     im = Image.fromarray(img).convert("RGBA")
@@ -273,28 +286,33 @@ def decision_panel(img, event, model, progress, reveal, top=6):
     d = ImageDraw.Draw(layer)
     d.rounded_rectangle([x0, y0, x0 + pw, y0 + ph], radius=14, fill=(18, 18, 22, 215))
     d.text((x0 + 18, y0 + 14), f"{model} via Decisions API", font=_font(20, True), fill=(255, 255, 255, 255))
-    sub = (f"chose 1 of {len(event['probabilities'])} feasible options" if reveal
-           else f"scoring {len(event['probabilities'])} feasible options ...")
+    sub = (f"chose 1 of {len(offered)} offered options" if reveal
+           else f"scoring {len(offered)} offered options ...")
     d.text((x0 + 18, y0 + 40), sub, font=_font(16), fill=(190, 190, 190, 255))
     bar_x, bar_w = x0 + 300, pw - 300 - 70
     for r, (key, p) in enumerate(probs):
         y = y0 + 70 + r * rh
         chosen = reveal and key == event["choice"]
+        greyed = key not in offered
+        text_fill = (120, 120, 128, 255) if greyed else (255, 255, 255, 255)
         if chosen:
             d.rounded_rectangle([x0 + 8, y - 4, x0 + pw - 8, y + rh - 8], radius=8, fill=(40, 150, 90, 235))
-        d.text((x0 + 18, y + 14), pretty(key), font=_font(17, chosen), fill=(255, 255, 255, 255), anchor="lm")
+        d.text((x0 + 18, y + 14), pretty(key), font=_font(17, chosen), fill=text_fill, anchor="lm")
         d.rounded_rectangle([bar_x, y + 6, bar_x + bar_w, y + 22], radius=6, fill=(70, 70, 78, 255))
         fill = int(bar_w * p * min(1.0, progress))
         if fill > 2:
             d.rounded_rectangle([bar_x, y + 6, bar_x + fill, y + 22], radius=6,
                                 fill=(255, 255, 255, 255) if chosen else (120, 170, 235, 255))
         d.text((x0 + pw - 18, y + 14), f"{p * min(1.0, progress):.2f}", font=_font(17, chosen),
-               fill=(255, 255, 255, 255), anchor="rm")
+               fill=text_fill, anchor="rm")
+    if universe:
+        d.text((x0 + 18, y0 + ph - 22), "grey = not offered at this step (filtered by state)",
+               font=_font(15), fill=(150, 150, 158, 255), anchor="lm")
     return np.array(Image.alpha_composite(im, layer).convert("RGB"))
 
 
 def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, verbose=True,
-           show_hold=0.0, panel_after=1.5):
+           show_hold=0.0, panel_after=1.5, all_options=False):
     run = json.loads(Path(run_path).read_text())
     rec, out, task = replay(run)
     c, m = run["comparison"], run["metrics"]
@@ -333,7 +351,9 @@ def render(run_path, out_path, title, subtitle=None, speed=2.0, end_hold=3.0, ve
                 phase in ("wait", "show") or (phase == "move" and since < panel_after * FPS)):
             frame = decision_panel(frame, rec.events[ev], model,
                                    progress if phase == "wait" else 1.0,
-                                   reveal=phase != "wait" and (phase == "move" or progress > 0.35))
+                                   reveal=phase != "wait" and (phase == "move" or progress > 0.35),
+                                   universe=FIXED_PLAN_OPTIONS if all_options and c["condition"] == "fixed_plan"
+                                   else None)
         proc.stdin.write(frame.tobytes())
         last = frame
         if verbose and n % 300 == 0:
@@ -368,9 +388,11 @@ def main():
     ap.add_argument("--speed", type=float, default=2.0, help="playback speed (integer steps)")
     ap.add_argument("--show-decisions", type=float, default=0.0, metavar="SECONDS",
                     help="pause this long (clock stopped) after each Decisions call to show the options")
+    ap.add_argument("--all-options", action="store_true",
+                    help="fixed-plan episodes: list every action each step, greying the ones not offered")
     args = ap.parse_args()
     print(json.dumps(render(args.episode, args.out, args.title, args.subtitle, args.speed,
-                            show_hold=args.show_decisions), indent=2))
+                            show_hold=args.show_decisions, all_options=args.all_options), indent=2))
     return 0
 
 
